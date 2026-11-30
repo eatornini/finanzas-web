@@ -8219,6 +8219,24 @@ color-mix(in srgb, var(--acento) 16%, transparent);
     text-transform: uppercase;
   }
 
+  .lista-grupo-pagado {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ingreso);
+    background: color-mix(in srgb, var(--ingreso) 14%, transparent);
+  }
+
+  .lista-grupo-pagado svg {
+    width: 12px;
+    height: 12px;
+    stroke-width: 3;
+  }
+
   .lista-grupo-relativo {
     padding: 2px 8px;
     border-radius: 6px;

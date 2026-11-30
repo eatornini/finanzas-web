@@ -350,6 +350,13 @@ export async function montarMovimientos(
         icono ? el("span", { class: "lista-grupo-icono" }, [icono()]) : null,
         etiquetaRelativa ? el("span", { class: "lista-grupo-relativo", text: etiquetaRelativa }) : null,
         el("span", { class: "lista-grupo-etiqueta", text: etiqueta }),
+        // Modo estimado: si todo el grupo está pagado, se indica en el
+        // encabezado para que se vea aunque el grupo esté acoplado.
+        modo === "estimado" &&
+        movimientosGrupo.length > 0 &&
+        movimientosGrupo.every((m) => m.pagado === true)
+          ? el("span", { class: "lista-grupo-pagado", title: "Todos pagados" }, [check(), "Pagado"])
+          : null,
         totales,
       ]
     );
