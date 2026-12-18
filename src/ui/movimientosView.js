@@ -17,7 +17,7 @@ import { colorMovimiento } from "./iconosCategoria.js";
 import { nodoIconoCategoria } from "./iconoCategoria.js";
 import { montarPanelResumen, montarKpis } from "./panelResumenView.js";
 import { abrirMovimientoForm } from "./movimientoForm.js";
-import { importarListaMovimientos } from "./importarListaForm.js";
+import { importarListaMovimientos, importarComprobantes } from "./importarListaForm.js";
 import { filtrarParaCalculos, calcularTotales } from "../logic/totales.js";
 import { agruparPorFecha, agruparPorCategoria } from "../logic/agrupacionMovimientos.js";
 import { etiquetaDia, etiquetaPeriodo } from "../logic/periodos.js";
@@ -446,6 +446,14 @@ export async function montarMovimientos(
       tipoInicial: vista === "ingreso" ? "ingreso" : "gasto",
       onGuardado: alAgregarMovimiento,
       onImportar: (tipo) => abrirImportar(tipo),
+      onEscanearVarios: (archivos, tipo) =>
+        importarComprobantes({
+          modo,
+          categorias: cats,
+          tipoInicial: tipo,
+          archivos,
+          onGuardado: alAgregarMovimiento,
+        }),
     });
   }
 

@@ -1266,6 +1266,16 @@
     margin-top: 10px;
   }
 
+  .importar-miniatura {
+    flex: none;
+    width: 48px;
+    height: 72px;
+    object-fit: cover;
+    object-position: top;
+    border-radius: var(--r-sm, 6px);
+    background: var(--bg);
+  }
+
   .importar-campos {
     flex: 1;
     min-width: 0;

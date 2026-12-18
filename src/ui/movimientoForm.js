@@ -53,6 +53,80 @@ function isoAInputLocal(iso) {
   )}`;
 }
 
+// OCR de un comprobante suelto (pantalla de pago/transferencia). Devuelve
+// { resultado, lineas, debugSecciones }; lanza si ningún intento pudo leer.
+// Lo usan el formulario (un comprobante) y el importador (varios a la vez).
+export async function leerComprobante(file) {
+  // Texto de cada intento de OCR, etiquetado — se muestra solo si al final
+  // falta un campo, para poder mandar el detalle de qué reconoció cada
+  // intento en vez de solo "no funcionó".
+  const debugSecciones = [];
+  // Un monto "dudoso" (el parser no lo encontró junto a una etiqueta
+  // de monto ni con "$", solo tomó el primer número suelto) cuenta como
+  // faltante para los reintentos, y un monto confiable de un reintento
+  // le gana. Ver extractMontoAdivinado en transferenciaParser.js.
+  // `montoAusente` (detalle BCI sin etiqueta de monto) también reintenta:
+  // el "$4.100" de la fila del movimiento puede aparecer con otro PSM.
+  const faltaMonto = (r) => !r.monto || r.montoDudoso;
+  const mejorMonto = (actual, otro) =>
+    otro.monto && (!actual.monto || (actual.montoDudoso && !otro.montoDudoso));
+
+  // Intentos en orden; cada uno corre SOLO si los anteriores no dieron un
+  // monto confiable (correrlos siempre multiplicaría la espera), y
+  // completa lo que falte sin pisar lo que un intento previo ya encontró.
+  // - PSM 11: modo principal (ver tesseractWorker.js).
+  // - PSM 3: PSM 11 a veces igual descarta el bloque del monto (grande y
+  //   aislado).
+  // - Invertido: capturas con tema oscuro (texto claro sobre fondo
+  //   oscuro) a veces pierden el monto en ambos PSM; la misma captura en
+  //   tema claro sí se lee. Se invierte (blanco<->negro) y se usa PSM 11.
+  //   Si la imagen ya se detecta oscura, este intento pasa a ser el
+  //   primero: ahorra dos pasadas que en ese caso suelen fallar.
+  const intentos = [
+    { etiqueta: "PSM 11", leer: () => reconocerImagen(file) },
+    { etiqueta: "PSM 3", leer: () => reconocerImagenAlterno(file) },
+    { etiqueta: "invertido", leer: async () => reconocerImagen(await invertirImagen(file)) },
+  ];
+  const oscura = await esImagenOscura(file).catch(() => false);
+  if (oscura) intentos.unshift(intentos.pop());
+
+  let resultado = null;
+  let lineas = [];
+  for (const [i, intento] of intentos.entries()) {
+    if (resultado && !faltaMonto(resultado)) break;
+    const titulo = `— Intento ${i + 1} (${intento.etiqueta})`;
+    let leido;
+    try {
+      leido = construirBloques(await intento.leer());
+    } catch (e) {
+      debugSecciones.push(`${titulo} — falló: ${e?.message || e} —`);
+      continue;
+    }
+    const r = analizarComprobante({ lineas: leido.lineas, bloques: leido.bloques });
+    debugSecciones.push(
+      `${titulo} — monto:${r.monto ?? "?"} fecha:${
+        r.fecha ? r.fecha.toISOString() : "?"
+      } —\n${leido.lineas.map((l) => l.text).join("\n")}`
+    );
+    if (!resultado) {
+      resultado = r;
+      lineas = leido.lineas;
+    } else if (mejorMonto(resultado, r)) {
+      resultado = {
+        ...resultado,
+        monto: r.monto,
+        montoDudoso: r.montoDudoso,
+        montoAusente: false,
+        comercio: resultado.comercio ?? r.comercio,
+        fecha: resultado.fecha ?? r.fecha,
+      };
+      lineas = leido.lineas;
+    }
+  }
+  if (!resultado) throw new Error(debugSecciones.join("\n"));
+  return { resultado, lineas, debugSecciones };
+}
+
 // Lee una imagen del portapapeles del sistema, si hay una y el navegador
 // deja. Devuelve un File listo para el pipeline de OCR, o null si no hay
 // imagen, no hay permiso, o la API no está disponible (Safari y varios
@@ -144,6 +218,9 @@ export function abrirMovimientoForm({
   // Alta masiva (capturas del banco): si se pasa, el alta muestra el acceso
   // "Importar varios", que cierra este formulario y abre el importador.
   onImportar = null,
+  // Varios comprobantes elegidos de una vez en "Escanear comprobante": si se
+  // pasa, recibe (archivos, tipo) y este formulario se cierra.
+  onEscanearVarios = null,
 }) {
   // El motor OCR se inicializa en segundo plano mientras el usuario completa
   // el formulario o busca la imagen, no recién al cargar el comprobante.
@@ -251,10 +328,15 @@ export function abrirMovimientoForm({
     el("summary", { text: "Ver texto reconocido por el OCR" }),
     debugOcrTexto,
   ]);
+  // En alta, con onEscanearVarios, el selector acepta varias imágenes: una
+  // sola sigue el flujo normal (OCR al formulario); varias cierran el
+  // formulario y abren la revisión en lista (ver importarListaForm.js).
+  const permiteVarios = !edicion && typeof onEscanearVarios === "function";
   const inputArchivo = el("input", {
     type: "file",
     accept: "image/*",
     hidden: "true",
+    ...(permiteVarios ? { multiple: "true" } : {}),
   });
   const btnCargarComprobante = el("button", { type: "button", class: "boton--secundario boton--secundario-icono" });
   // Antes de abrir el selector de archivos, se intenta leer una imagen del
@@ -418,74 +500,8 @@ export function abrirMovimientoForm({
     // Overlay bloqueante: el OCR tarda varios segundos y el usuario no debe
     // tocar el formulario mientras corre.
     const quitarOverlay = mostrarOverlayCarga("Leyendo comprobante…");
-    // Texto de cada intento de OCR, etiquetado — se muestra solo si al final
-    // falta un campo, para poder mandar el detalle de qué reconoció cada
-    // intento en vez de solo "no funcionó".
-    const debugSecciones = [];
     try {
-      // Un monto "dudoso" (el parser no lo encontró junto a una etiqueta
-      // de monto ni con "$", solo tomó el primer número suelto) cuenta como
-      // faltante para los reintentos, y un monto confiable de un reintento
-      // le gana. Ver extractMontoAdivinado en transferenciaParser.js.
-      // `montoAusente` (detalle BCI sin etiqueta de monto) también reintenta:
-      // el "$4.100" de la fila del movimiento puede aparecer con otro PSM.
-      const faltaMonto = (r) => !r.monto || r.montoDudoso;
-      const mejorMonto = (actual, otro) =>
-        otro.monto && (!actual.monto || (actual.montoDudoso && !otro.montoDudoso));
-
-      // Intentos en orden; cada uno corre SOLO si los anteriores no dieron un
-      // monto confiable (correrlos siempre multiplicaría la espera), y
-      // completa lo que falte sin pisar lo que un intento previo ya encontró.
-      // - PSM 11: modo principal (ver tesseractWorker.js).
-      // - PSM 3: PSM 11 a veces igual descarta el bloque del monto (grande y
-      //   aislado).
-      // - Invertido: capturas con tema oscuro (texto claro sobre fondo
-      //   oscuro) a veces pierden el monto en ambos PSM; la misma captura en
-      //   tema claro sí se lee. Se invierte (blanco<->negro) y se usa PSM 11.
-      //   Si la imagen ya se detecta oscura, este intento pasa a ser el
-      //   primero: ahorra dos pasadas que en ese caso suelen fallar.
-      const intentos = [
-        { etiqueta: "PSM 11", leer: () => reconocerImagen(file) },
-        { etiqueta: "PSM 3", leer: () => reconocerImagenAlterno(file) },
-        { etiqueta: "invertido", leer: async () => reconocerImagen(await invertirImagen(file)) },
-      ];
-      const oscura = await esImagenOscura(file).catch(() => false);
-      if (oscura) intentos.unshift(intentos.pop());
-
-      let resultado = null;
-      let lineas = [];
-      for (const [i, intento] of intentos.entries()) {
-        if (resultado && !faltaMonto(resultado)) break;
-        const titulo = `— Intento ${i + 1} (${intento.etiqueta})`;
-        let leido;
-        try {
-          leido = construirBloques(await intento.leer());
-        } catch (e) {
-          debugSecciones.push(`${titulo} — falló: ${e?.message || e} —`);
-          continue;
-        }
-        const r = analizarComprobante({ lineas: leido.lineas, bloques: leido.bloques });
-        debugSecciones.push(
-          `${titulo} — monto:${r.monto ?? "?"} fecha:${
-            r.fecha ? r.fecha.toISOString() : "?"
-          } —\n${leido.lineas.map((l) => l.text).join("\n")}`
-        );
-        if (!resultado) {
-          resultado = r;
-          lineas = leido.lineas;
-        } else if (mejorMonto(resultado, r)) {
-          resultado = {
-            ...resultado,
-            monto: r.monto,
-            montoDudoso: r.montoDudoso,
-            montoAusente: false,
-            comercio: resultado.comercio ?? r.comercio,
-            fecha: resultado.fecha ?? r.fecha,
-          };
-          lineas = leido.lineas;
-        }
-      }
-      if (!resultado) throw new Error(debugSecciones.join("\n"));
+      const { resultado, lineas, debugSecciones } = await leerComprobante(file);
 
       // eslint-disable-next-line no-console
       console.log("[OCR debug] resultado:", resultado, "líneas:", lineas.map((l) => l.text));
@@ -517,8 +533,14 @@ export function abrirMovimientoForm({
   }
 
   inputArchivo.addEventListener("change", () => {
-    const file = inputArchivo.files[0];
-    if (file) cargarComprobante(file);
+    const archivos = [...inputArchivo.files];
+    if (archivos.length > 1 && permiteVarios) {
+      inputArchivo.value = "";
+      cerrar();
+      onEscanearVarios(archivos, tipoActual);
+      return;
+    }
+    if (archivos[0]) cargarComprobante(archivos[0]);
   });
 
   const comprobante = el("div", { class: "comprobante-campo comprobante-campo--secundario" }, [
@@ -943,7 +965,7 @@ export function abrirMovimientoForm({
     ? null
     : el("div", { class: "mov-accesos" }, [
         el("div", { class: "mov-accesos-fila" }, [
-          accesoRapido("mov-acceso--escanear", camaraIcono, "Escanear comprobante", "Completa el formulario", () =>
+          accesoRapido("mov-acceso--escanear", camaraIcono, "Escanear comprobante", permiteVarios ? "Uno o varios" : "Completa el formulario", () =>
             btnCargarComprobante.click()
           ),
           typeof onImportar === "function"

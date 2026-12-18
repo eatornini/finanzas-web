@@ -12,7 +12,9 @@ import { reconocerImagen, reconocerImagenAlterno, precalentarOcr } from "../ocr/
 import { invertirImagen, esImagenOscura } from "../ocr/invertirImagen.js";
 import { construirBloques } from "../ocr/construirBloques.js";
 import { analizarLista } from "../ocr/ocrManager.js";
-import { leerImagenPortapapeles } from "./movimientoForm.js";
+import { leerImagenPortapapeles, leerComprobante } from "./movimientoForm.js";
+import { subirComprobante } from "../data/storage.js";
+import { sesionActual } from "../auth.js";
 import { listaIcono, flechaAbajoCirculo, flechaArribaCirculo } from "./iconos.js";
 
 const p2 = (n) => String(n).padStart(2, "0");
@@ -87,7 +89,55 @@ export async function importarListaMovimientos({ modo, categorias, tipoInicial =
   abrirRevision({ modo, categorias, tipoInicial, filas, onGuardado });
 }
 
-function abrirRevision({ modo, categorias, tipoInicial, filas: filasOcr, onGuardado }) {
+// Varios comprobantes sueltos (pantallas de pago) elegidos de una vez desde
+// "Escanear comprobante": OCR de cada uno con el mismo pipeline que el
+// formulario y revisión en lista. Cada fila guarda su imagen como
+// comprobante y conserva la hora leída. Si una imagen no se pudo leer, igual
+// queda su fila (vacía) para completarla a mano.
+export async function importarComprobantes({ modo, categorias, tipoInicial = "gasto", archivos, onGuardado }) {
+  if (!archivos?.length) return;
+  precalentarOcr();
+  const quitarOverlay = mostrarOverlayCarga(`Leyendo ${archivos.length} comprobantes…`);
+  const filas = [];
+  try {
+    for (const archivo of archivos) {
+      let r = {};
+      try {
+        r = (await leerComprobante(archivo)).resultado;
+      } catch {
+        // fila vacía: se completa a mano
+      }
+      filas.push({
+        comercio: r.comercio || "",
+        monto: r.monto || null,
+        fecha: r.fecha || null,
+        detalle: r.detalle ? String(r.detalle).trim() : null,
+        archivo,
+      });
+    }
+  } finally {
+    quitarOverlay();
+  }
+  abrirRevision({
+    modo,
+    categorias,
+    tipoInicial,
+    filas,
+    onGuardado,
+    titulo: "Importar comprobantes",
+    subtitulo: "Revisá lo leído de cada comprobante antes de agregarlo.",
+  });
+}
+
+function abrirRevision({
+  modo,
+  categorias,
+  tipoInicial,
+  filas: filasOcr,
+  onGuardado,
+  titulo = "Importar movimientos",
+  subtitulo = "Revisá lo leído de la captura antes de agregarlo.",
+}) {
   let tipoActual = tipoInicial;
   const hoy = fechaAInput(new Date());
 
@@ -121,8 +171,12 @@ function abrirRevision({ modo, categorias, tipoInicial, filas: filasOcr, onGuard
     const fecha = el("input", { type: "date", value: f.fecha ? fechaAInput(f.fecha) : hoy });
     const categoria = el("select", { "aria-label": "Categoría" });
     const aviso = el("span", { class: "importar-aviso" });
+    const miniatura = f.archivo
+      ? el("img", { class: "importar-miniatura", src: URL.createObjectURL(f.archivo), alt: "Comprobante" })
+      : null;
     const nodo = el("div", { class: "importar-fila" }, [
       incluir,
+      miniatura,
       el("div", { class: "importar-campos" }, [
         nombre,
         el("div", { class: "importar-campos-fila" }, [monto, fecha]),
@@ -132,6 +186,10 @@ function abrirRevision({ modo, categorias, tipoInicial, filas: filasOcr, onGuard
     ]);
     const fila = {
       incluir, nombre, monto, fecha, categoria, aviso, nodo,
+      // Fecha con hora leída del comprobante (la lista del banco no trae).
+      fechaOcr: f.archivo && f.fecha ? f.fecha : null,
+      archivo: f.archivo || null,
+      detalle: f.detalle || null,
       // true cuando la categoría la eligió la persona: ya no se pisa con la
       // sugerencia por comercio.
       categoriaManual: false,
@@ -150,6 +208,13 @@ function abrirRevision({ modo, categorias, tipoInicial, filas: filasOcr, onGuard
     return fila;
   });
 
+  // ISO a guardar: si la fila trae hora (comprobante) y el día no se cambió,
+  // se respeta esa hora; si no, mediodía local.
+  function fechaIsoFila(fila) {
+    if (fila.fechaOcr && fila.fecha.value === fechaAInput(fila.fechaOcr)) return fila.fechaOcr.toISOString();
+    return inputAFechaIso(fila.fecha.value);
+  }
+
   // Sugerencia de categoría + aviso de duplicado. `secuencia` descarta
   // respuestas viejas si la fila se edita mientras la consulta está en vuelo.
   async function revisarFila(fila, { marcarDuplicado = false } = {}) {
@@ -165,7 +230,7 @@ function abrirRevision({ modo, categorias, tipoInicial, filas: filasOcr, onGuard
         ? null
         : categoriaPorComercio(tipoActual, modo, nombre).catch(() => null),
       monto > 0 && fila.fecha.value
-        ? buscarMovimientoDuplicado({ modo, nombre, monto, fecha: inputAFechaIso(fila.fecha.value) }).catch(
+        ? buscarMovimientoDuplicado({ modo, nombre, monto, fecha: fechaIsoFila(fila) }).catch(
             () => null
           )
         : null,
@@ -238,14 +303,20 @@ function abrirRevision({ modo, categorias, tipoInicial, filas: filasOcr, onGuard
     try {
       for (const f of sel) {
         try {
+          // Se sube una sola vez: si falla el insert y se reintenta, se reusa.
+          if (f.archivo && !f.imagenSubida) {
+            const sesion = await sesionActual();
+            f.imagenSubida = await subirComprobante(sesion.user.id, f.archivo);
+          }
           await crearMovimiento({
             nombre: f.nombre.value.trim(),
             monto: parseCLP(f.monto.value),
             tipo: tipoActual,
             modo,
             categoria_id: f.categoria.value || null,
-            fecha: inputAFechaIso(f.fecha.value),
-            detalle: null,
+            fecha: fechaIsoFila(f),
+            detalle: f.detalle,
+            imagen: f.imagenSubida || null,
           });
           guardados++;
           // Ya guardada: se saca de la lista para que un reintento no la duplique.
@@ -276,8 +347,8 @@ function abrirRevision({ modo, categorias, tipoInicial, filas: filasOcr, onGuard
   ]);
 
   const { cerrar } = montarModal({
-    titulo: "Importar movimientos",
-    subtitulo: "Revisá lo leído de la captura antes de agregarlo.",
+    titulo,
+    subtitulo,
     icono: listaIcono,
     contenido,
     acciones: [btnCancelar, btnGuardar],

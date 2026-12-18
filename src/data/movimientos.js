@@ -43,11 +43,14 @@ export async function crearMovimiento({
   detalle,
   recurrente = false,
   frecuencia = null,
+  // Path del comprobante en Storage (subirComprobante), o null.
+  imagen = null,
 }) {
   return verificar(
     await supabase
       .from("movimientos")
       .insert({
+        imagen,
         nombre,
         monto,
         tipo,
