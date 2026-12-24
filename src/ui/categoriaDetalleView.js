@@ -43,7 +43,7 @@ function ymdLocal(d) {
 // pero recibe el valor ya formateado (acá "Movimientos" es un conteo, no un
 // monto — no tiene sentido pasarlo por formatoCLP). `claseDesc` opcional
 // para el detalle de "Mayor gasto" (nombre de comercio, más largo).
-function tarjetaMetrica(fabricaIcono, claseIcono, nombre, valorTexto, desc, claseDesc = "") {
+export function tarjetaMetrica(fabricaIcono, claseIcono, nombre, valorTexto, desc, claseDesc = "") {
   return el("div", { class: "metrica-tarjeta" }, [
     el("span", { class: `metrica-icono metrica-icono--${claseIcono}` }, [fabricaIcono()]),
     el("div", { class: "metrica-cuerpo" }, [

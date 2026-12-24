@@ -22,7 +22,7 @@ export function claveCategoria({ modo, tipo, nombre }) {
 // `categorias` y `movimientos` ya vienen filtrados/traídos de Supabase.
 // `filtros` es informativo (queda en el archivo para referencia del usuario,
 // no se usa al importar).
-export function construirArchivoExportacion({ movimientos, categorias, filtros }) {
+export function construirArchivoExportacion({ movimientos, categorias, personas = [], filtros }) {
   return {
     version: VERSION_FORMATO,
     app: "finanzas-web",
@@ -38,6 +38,13 @@ export function construirArchivoExportacion({ movimientos, categorias, filtros }
       icono: c.icono,
       orden: c.orden,
     })),
+    // Opcional al importar: los respaldos anteriores no la traen.
+    personas: personas.map((p) => ({
+      id: p.id,
+      nombre: p.nombre,
+      color: p.color,
+      archivada: Boolean(p.archivada),
+    })),
     movimientos: movimientos.map((m) => ({
       idExportacion: claveMovimiento(m),
       nombre: m.nombre,
@@ -51,6 +58,7 @@ export function construirArchivoExportacion({ movimientos, categorias, filtros }
       fecha: m.fecha,
       detalle: m.detalle,
       categoria_id: m.categoria_id ?? null,
+      persona_id: m.persona_id ?? null,
     })),
   };
 }

@@ -27,11 +27,12 @@ async function traerTodo(construirConsulta) {
 
 // modo: "real" | "estimado" | "ambos". tipo: "gasto" | "ingreso" | "ambos".
 // desde/hasta: "YYYY-MM-DD" o null (sin acotar por fecha).
-export async function listarMovimientosParaExportar({ modo, tipo, desde, hasta }) {
+// conPersonas: false mientras no exista la columna persona_id (migración 010).
+export async function listarMovimientosParaExportar({ modo, tipo, desde, hasta, conPersonas = false }) {
   return traerTodo((ini, fin) => {
     let q = supabase
       .from("movimientos")
-      .select(SELECT_EXPORT)
+      .select(conPersonas ? `${SELECT_EXPORT}, persona_id` : SELECT_EXPORT)
       .order("fecha", { ascending: true })
       .range(ini, fin);
     if (modo !== "ambos") q = q.eq("modo", modo);

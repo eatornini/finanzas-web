@@ -22,6 +22,8 @@ import {
   borrarTodosLosDatos,
 } from "../data/exportacion.js";
 import { listarCategorias, crearCategoria } from "../data/categorias.js";
+import { listarPersonas, crearPersona } from "../data/personas.js";
+import { normalizarNombrePersona } from "../logic/personas.js";
 import { mostrarOverlayCarga } from "./overlayCarga.js";
 import { descargaIcono, subidaIcono, flechaIzq, flechaDer, basura, alertaIcono } from "./iconos.js";
 import { iconoTitulo } from "./tituloVista.js";
@@ -189,13 +191,20 @@ export function montarSeccionExportarImportar(seccion, seccionPeligro, fechaInic
     const ocultar = mostrarOverlayCarga("Preparando exportación…");
     try {
       const rango = periodoModo === "mes" ? rangoPeriodo(fechaMes, "mes") : { desde: null, hasta: null };
+      const personas = await listarPersonas();
       const [movimientos, categorias] = await Promise.all([
-        listarMovimientosParaExportar({ modo: modoExport, tipo: tipoExport, ...rango }),
+        listarMovimientosParaExportar({
+          modo: modoExport,
+          tipo: tipoExport,
+          ...rango,
+          conPersonas: personas !== null,
+        }),
         listarCategorias(),
       ]);
       const archivo = construirArchivoExportacion({
         movimientos,
         categorias,
+        personas: personas || [],
         filtros: {
           modo: modoExport,
           tipo: tipoExport,
@@ -453,6 +462,29 @@ export function montarSeccionExportarImportar(seccion, seccionPeligro, fechaInic
         mapaArchivoADb.set(String(c.id), id);
       }
 
+      // Personas: igual que las categorías, se reutiliza la que tenga el mismo
+      // nombre o se crea. null = la tabla todavía no existe.
+      const personasActuales = await listarPersonas();
+      const mapaPersonas = new Map();
+      if (personasActuales) {
+        const clave = (p) => normalizarNombrePersona(p.nombre).toLowerCase();
+        const porNombre = new Map(personasActuales.map((p) => [clave(p), p.id]));
+        for (const p of Array.isArray(archivoJson.personas) ? archivoJson.personas : []) {
+          if (!clave(p)) continue;
+          let id = porNombre.get(clave(p));
+          if (!id) {
+            const creada = await crearPersona({
+              nombre: normalizarNombrePersona(p.nombre),
+              color: p.color,
+              archivada: Boolean(p.archivada),
+            });
+            id = creada.id;
+            porNombre.set(clave(p), id);
+          }
+          mapaPersonas.set(String(p.id), id);
+        }
+      }
+
       // Movimientos: se recalculan las claves existentes acá (no se reutiliza
       // el set de la vista previa) para no duplicar si el archivo se importó
       // de nuevo mientras se miraba el resumen. También se van sumando las
@@ -479,6 +511,9 @@ export function montarSeccionExportarImportar(seccion, seccionPeligro, fechaInic
         categoria_id: m.categoria_id != null ? mapaArchivoADb.get(String(m.categoria_id)) ?? null : null,
         fecha: m.fecha,
         detalle: m.detalle,
+        ...(personasActuales
+          ? { persona_id: m.persona_id != null ? mapaPersonas.get(String(m.persona_id)) ?? null : null }
+          : {}),
       }));
       const insertados = await insertarMovimientosLote(filas);
       const omitidos = archivoJson.movimientos.length - nuevos.length;

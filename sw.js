@@ -3,7 +3,7 @@
 // a medida que se piden (cache-first, con red de respaldo).
 // Atado a la versión mostrada en el pie de página (src/ui/shell.js) — bumpear
 // juntos en cada cambio para forzar refresco de caché sin limpiar a mano.
-const CACHE_NAME = "finanzas-v3.72";
+const CACHE_NAME = "finanzas-v3.74";
 // Motor OCR (assets/ocr/, ~9 MB): cache aparte con nombre fijo para que un
 // bump de versión no lo borre y obligue a re-descargarlo. Esos archivos están
 // fijados a versiones exactas de Tesseract.js (ver assets/ocr/README.md); si

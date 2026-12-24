@@ -1,16 +1,32 @@
 import { supabase } from "../supabaseClient.js";
 import { verificar } from "./_helpers.js";
 
-export const SELECT =
+const SELECT_BASE =
   "id, nombre, monto, tipo, modo, pagado, activo, recurrente, frecuencia, " +
   "categoria_id, fecha, fecha_local, detalle, " +
   "categoria:categorias(nombre, color, icono, emoji)";
+const SELECT = `${SELECT_BASE}, persona_id, persona:personas(nombre, color)`;
+
+// Las personas llegan con la migración 010. Si todavía no se ejecutó, la
+// consulta se repite sin esos campos en vez de dejar la app sin datos.
+const FALTA_COLUMNA = new Set(["42703", "PGRST200", "PGRST204"]);
+let conPersonas = true;
+
+// `armar` recibe las columnas y devuelve la consulta lista para ejecutar.
+export async function consultarMovimientos(armar) {
+  const resultado = await armar(conPersonas ? SELECT : SELECT_BASE);
+  if (conPersonas && resultado.error && FALTA_COLUMNA.has(resultado.error.code)) {
+    conPersonas = false;
+    return consultarMovimientos(armar);
+  }
+  return verificar(resultado);
+}
 
 export async function listarMovimientos({ desde, hasta, modo }) {
-  return verificar(
-    await supabase
+  return consultarMovimientos((columnas) =>
+    supabase
       .from("movimientos")
-      .select(SELECT)
+      .select(columnas)
       .eq("modo", modo)
       .gte("fecha_local", desde)
       .lte("fecha_local", hasta)
@@ -21,10 +37,10 @@ export async function listarMovimientos({ desde, hasta, modo }) {
 // Últimos movimientos agregados (por fecha de creación, no por la fecha del
 // movimiento), sin acotar a un período.
 export async function listarUltimosAgregados({ modo, limite = 5 }) {
-  return verificar(
-    await supabase
+  return consultarMovimientos((columnas) =>
+    supabase
       .from("movimientos")
-      .select(`${SELECT}, created_at`)
+      .select(`${columnas}, created_at`)
       .eq("modo", modo)
       .order("created_at", { ascending: false })
       .limit(limite)
@@ -45,9 +61,12 @@ export async function crearMovimiento({
   frecuencia = null,
   // Path del comprobante en Storage (subirComprobante), o null.
   imagen = null,
+  // Persona a la que corresponde el gasto; null = la dueña de la cuenta. Sin
+  // definir no se envía (la columna puede no existir todavía).
+  persona_id,
 }) {
-  return verificar(
-    await supabase
+  return consultarMovimientos((columnas) =>
+    supabase
       .from("movimientos")
       .insert({
         imagen,
@@ -62,8 +81,9 @@ export async function crearMovimiento({
         detalle,
         recurrente,
         frecuencia,
+        ...(persona_id !== undefined ? { persona_id } : {}),
       })
-      .select(SELECT)
+      .select(columnas)
       .single()
   );
 }
@@ -71,10 +91,10 @@ export async function crearMovimiento({
 // Busca un movimiento existente con el mismo comercio, monto y fecha/hora
 // exactos — usado para detectar comprobantes cargados dos veces.
 export async function buscarMovimientoDuplicado({ modo, nombre, monto, fecha }) {
-  return verificar(
-    await supabase
+  return consultarMovimientos((columnas) =>
+    supabase
       .from("movimientos")
-      .select(SELECT)
+      .select(columnas)
       .eq("modo", modo)
       .eq("monto", monto)
       .eq("fecha", fecha)
@@ -85,8 +105,8 @@ export async function buscarMovimientoDuplicado({ modo, nombre, monto, fecha }) 
 }
 
 export async function actualizarMovimiento(id, cambios) {
-  return verificar(
-    await supabase.from("movimientos").update(cambios).eq("id", id).select(SELECT).single()
+  return consultarMovimientos((columnas) =>
+    supabase.from("movimientos").update(cambios).eq("id", id).select(columnas).single()
   );
 }
 

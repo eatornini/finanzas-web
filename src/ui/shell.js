@@ -29,6 +29,7 @@ import {
 import { montarMovimientos } from "./movimientosView.js";
 import { montarResumen } from "./resumenView.js";
 import { montarCategoriaDetalle } from "./categoriaDetalleView.js";
+import { montarPersonaDetalle } from "./personaDetalleView.js";
 import { montarCategorias } from "./categoriasView.js";
 import { montarBuscador } from "./buscadorView.js";
 import { montarReportes } from "./reportesView.js";
@@ -106,7 +107,7 @@ export function montarShell(contenedor, sesion, perfil) {
     const rango = rangoPeriodo(fechaRef, tipo);
     etiqueta.textContent = etiquetaPeriodo(fechaRef, tipo);
     const vista = VISTAS.find((v) => v.clave === activa);
-    capturarRepintar(vista.montar(cuerpo, { rango, tipo, fechaRef, modo, irA, verCategoria }));
+    capturarRepintar(vista.montar(cuerpo, { rango, tipo, fechaRef, modo, irA, verCategoria, verPersona }));
     renderActual = pintarVista;
   }
 
@@ -129,6 +130,18 @@ export function montarShell(contenedor, sesion, perfil) {
           categoriaId,
           volver: pintarVista,
         })
+      );
+    }
+    renderActual = render;
+    render();
+  }
+
+  // Detalle de persona: misma mecánica, desde "Gastos por persona".
+  function verPersona(persona) {
+    function render() {
+      const rango = rangoPeriodo(fechaRef, tipo);
+      capturarRepintar(
+        montarPersonaDetalle(cuerpo, { rango, tipo, fechaRef, modo, persona, volver: pintarVista })
       );
     }
     renderActual = render;
@@ -412,7 +425,7 @@ export function montarShell(contenedor, sesion, perfil) {
   ]);
 
   const piePagina = el("footer", { class: "pie-app" }, [
-    el("span", { text: "Finanzas v3.72" }),
+    el("span", { text: "Finanzas v3.74" }),
     el("span", { class: "pie-punto", text: "·" }),
     el("span", { text: "Tus datos están seguros" }),
   ]);

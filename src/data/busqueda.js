@@ -1,6 +1,6 @@
 import { supabase } from "../supabaseClient.js";
 import { verificar } from "./_helpers.js";
-import { SELECT } from "./movimientos.js";
+import { consultarMovimientos } from "./movimientos.js";
 import { filtroTextoMovimientos } from "../logic/busqueda.js";
 
 const ORDENES = {
@@ -27,18 +27,20 @@ export async function buscarMovimientos({
   desde = 0,
   limite = 20,
 }) {
-  let q = supabase.from("movimientos").select(SELECT).eq("modo", modo);
   const filtroTexto = filtroTextoMovimientos(query);
-  if (filtroTexto) q = q.or(filtroTexto);
-  if (tipo) q = q.eq("tipo", tipo);
-  if (categoriaId === "sin") q = q.is("categoria_id", null);
-  else if (categoriaId) q = q.eq("categoria_id", categoriaId);
-  if (fechaDesde) q = q.gte("fecha_local", fechaDesde);
-  if (fechaHasta) q = q.lte("fecha_local", fechaHasta);
-  if (Number.isFinite(montoMin)) q = q.gte("monto", montoMin);
-  if (Number.isFinite(montoMax)) q = q.lte("monto", montoMax);
-  for (const [col, opts] of ORDENES[orden] || ORDENES.recientes) q = q.order(col, opts);
-  return verificar(await q.range(desde, desde + limite));
+  return consultarMovimientos((columnas) => {
+    let q = supabase.from("movimientos").select(columnas).eq("modo", modo);
+    if (filtroTexto) q = q.or(filtroTexto);
+    if (tipo) q = q.eq("tipo", tipo);
+    if (categoriaId === "sin") q = q.is("categoria_id", null);
+    else if (categoriaId) q = q.eq("categoria_id", categoriaId);
+    if (fechaDesde) q = q.gte("fecha_local", fechaDesde);
+    if (fechaHasta) q = q.lte("fecha_local", fechaHasta);
+    if (Number.isFinite(montoMin)) q = q.gte("monto", montoMin);
+    if (Number.isFinite(montoMax)) q = q.lte("monto", montoMax);
+    for (const [col, opts] of ORDENES[orden] || ORDENES.recientes) q = q.order(col, opts);
+    return q.range(desde, desde + limite);
+  });
 }
 
 // Fecha (YYYY-MM-DD) del primer movimiento del modo, para ofrecer los años

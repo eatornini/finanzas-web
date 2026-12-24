@@ -63,6 +63,17 @@ describe("claveCategoria", () => {
 });
 
 describe("construirArchivoExportacion / validarArchivoImportado", () => {
+  it("lleva las personas y la persona de cada movimiento", () => {
+    const archivo = construirArchivoExportacion({
+      movimientos: [{ ...MOV_BASE, persona_id: "p1" }, MOV_BASE],
+      categorias: [CAT_BASE],
+      personas: [{ id: "p1", nombre: "Ana", color: "#e5484d", archivada: false }],
+      filtros: {},
+    });
+    expect(archivo.personas).toEqual([{ id: "p1", nombre: "Ana", color: "#e5484d", archivada: false }]);
+    expect(archivo.movimientos.map((m) => m.persona_id)).toEqual(["p1", null]);
+  });
+
   it("arma un archivo válido con versión, y cada movimiento lleva su idExportacion", () => {
     const archivo = construirArchivoExportacion({
       movimientos: [MOV_BASE],

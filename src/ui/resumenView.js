@@ -16,12 +16,14 @@ import {
   check,
   etiquetaIcono,
   puntosIcono,
+  usuariosIcono,
 } from "./iconos.js";
 import { tituloVista, iconoTitulo } from "./tituloVista.js";
 import { nodoIconoCategoria } from "./iconoCategoria.js";
 import { colorMovimiento } from "./iconosCategoria.js";
 import { etiquetaPeriodo } from "../logic/periodos.js";
 import { montarKpis } from "./panelResumenView.js";
+import { agruparGastosPorPersona, YO } from "../logic/personas.js";
 import { medidasGrafico, crearTooltip } from "./graficos.js";
 
 const MESES_ABBR = [
@@ -608,7 +610,62 @@ function categoriasVisibles(grupos) {
   ];
 }
 
-function seccionGastosCategoria(movimientos, enPeriodo, verCategoria, irA) {
+// Círculo con la inicial de la persona, en su color.
+export function inicialPersona(persona, clase) {
+  const nodo = el("span", { class: `${clase} persona-inicial`, "aria-hidden": "true", text: [...persona.nombre][0].toUpperCase() });
+  nodo.style.color = persona.color;
+  nodo.style.background = `color-mix(in srgb, ${persona.color} 16%, transparent)`;
+  return nodo;
+}
+
+// Cuánto corresponde a cada persona. Devuelve null si todos los gastos del
+// período son propios: no hay nada que comparar.
+function seccionGastosPersona(movimientos, enPeriodo, verPersona) {
+  const grupos = agruparGastosPorPersona(movimientos);
+  if (!grupos.some((g) => g.clave !== YO)) return null;
+  const total = grupos.reduce((s, g) => s + g.total, 0);
+
+  return el("section", { class: "panel-tarjeta resumen-personas" }, [
+    tarjetaHead(usuariosIcono, "Gastos por persona", `A quién corresponde lo gastado en ${enPeriodo}.`),
+    el(
+      "ul",
+      { class: "cat-barras-lista" },
+      grupos.map((g) => {
+        const relleno = el("span", { class: "cat-barras-relleno" });
+        relleno.style.width = `${total > 0 ? (g.total / total) * 100 : 0}%`;
+        relleno.style.background = g.color;
+        return el("li", {}, [
+          el(
+            "button",
+            {
+              class: "cat-barras-item",
+              type: "button",
+              title: `Ver los gastos de ${g.nombre}`,
+              onClick: () => verPersona?.(g),
+            },
+            [
+              el("div", { class: "cat-barras-fila" }, [
+                inicialPersona(g, "cat-barras-icono"),
+                el("span", { class: "cat-barras-nombre", text: g.nombre }),
+                el("span", { class: "cat-barras-monto", text: valorOculto(g.total) }),
+                el("span", { class: "cat-barras-pct", text: pctCategoria(g.total, total) }),
+              ]),
+              el("span", { class: "cat-barras-pista" }, [relleno]),
+            ]
+          ),
+        ]);
+      })
+    ),
+  ]);
+}
+
+export function seccionGastosCategoria(
+  movimientos,
+  enPeriodo,
+  verCategoria,
+  irA,
+  subtitulo = `Dónde se fue tu dinero en ${enPeriodo}.`
+) {
   const todos = agruparGastos(movimientos);
   const total = todos.reduce((s, g) => s + g.total, 0);
   const card = el("section", { class: "panel-tarjeta resumen-gastos-cat" });
@@ -616,7 +673,7 @@ function seccionGastosCategoria(movimientos, enPeriodo, verCategoria, irA) {
     typeof irA === "function"
       ? el("button", { class: "enlace-ver", type: "button", text: "Ver todas", onClick: () => irA("categorias") })
       : null;
-  const cabecera = tarjetaHead(graficoTortaIcono, "Gastos por categoría", `Dónde se fue tu dinero en ${enPeriodo}.`, verTodas);
+  const cabecera = tarjetaHead(graficoTortaIcono, "Gastos por categoría", subtitulo, verTodas);
 
   if (total <= 0) {
     card.append(cabecera, el("p", { class: "vacio", text: "Sin gastos en este período." }));
@@ -711,14 +768,14 @@ function seccionGastosCategoria(movimientos, enPeriodo, verCategoria, irA) {
   cuerpo.append(donutGastos(grupos, total, referencias, activar, desactivar, centro), lista);
 
   // Acceso a lo que falta categorizar: abre Movimientos para corregirlo.
-  if (sinCategoria) {
+  if (sinCategoria && typeof irA === "function") {
     card.append(
       el(
         "button",
         {
           type: "button",
           class: "resumen-sin-categoria",
-          onClick: () => (typeof irA === "function" ? irA("movimientos") : null),
+          onClick: () => irA("movimientos"),
         },
         [
           etiquetaIcono(),
@@ -908,7 +965,7 @@ function seccionAviso(movimientos, totales, tipo, rango, modo, verCategoria) {
 
 // --- Vista -----------------------------------------------------------------
 
-export async function montarResumen(contenedor, { rango, tipo, fechaRef, modo, irA, verCategoria }) {
+export async function montarResumen(contenedor, { rango, tipo, fechaRef, modo, irA, verCategoria, verPersona }) {
   limpiar(contenedor);
 
   const error = el("p", { class: "error", role: "alert" });
@@ -966,6 +1023,7 @@ export async function montarResumen(contenedor, { rango, tipo, fechaRef, modo, i
     montarKpis(kpis, paraTotales, { modo, rango });
     raiz.append(kpis);
 
+    const porPersona = seccionGastosPersona(paraTotales, enPeriodo, verPersona);
     raiz.append(
       seccionEvolucion(
         paraTotales,
@@ -983,6 +1041,7 @@ export async function montarResumen(contenedor, { rango, tipo, fechaRef, modo, i
         seccionGastosCategoria(paraTotales, enPeriodo, verCategoria, irA),
         seccionMayoresGastos(paraTotales, enPeriodo, irA),
       ]),
+      ...(porPersona ? [porPersona] : []),
       seccionUltimosAgregados(ultimos, irA)
     );
   }

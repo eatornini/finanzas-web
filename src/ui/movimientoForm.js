@@ -3,6 +3,10 @@ import { montarModal } from "./modal.js";
 import { crearMovimiento, actualizarMovimiento, buscarMovimientoDuplicado } from "../data/movimientos.js";
 import { usoCategorias, sugerenciasComercio, categoriaPorComercio } from "../data/rpc.js";
 import { abrirCategoriaForm } from "./categoriaForm.js";
+import { listarPersonas } from "../data/personas.js";
+import { NOMBRE_YO, COLOR_YO } from "../logic/personas.js";
+import { abrirPersonaForm } from "./personaForm.js";
+import { puntoPersona } from "./personasSeccion.js";
 import { formatoCLP, parseCLP } from "../logic/dinero.js";
 import { nodoIconoCategoria } from "./iconoCategoria.js";
 import {
@@ -22,6 +26,7 @@ import {
   lupaIcono,
   check,
   listaIcono,
+  usuariosIcono,
 } from "./iconos.js";
 import { subirComprobante, urlComprobante, eliminarComprobante } from "../data/storage.js";
 import { reconocerImagen, reconocerImagenAlterno, precalentarOcr } from "../ocr/tesseractWorker.js";
@@ -221,6 +226,9 @@ export function abrirMovimientoForm({
   // Varios comprobantes elegidos de una vez en "Escanear comprobante": si se
   // pasa, recibe (archivos, tipo) y este formulario se cierra.
   onEscanearVarios = null,
+  // Solo en alta: recibe { tipo, monto, fechaLocal, activo } mientras se
+  // completa el formulario, y null si se cierra sin guardar.
+  onVistaPrevia = null,
 }) {
   // El motor OCR se inicializa en segundo plano mientras el usuario completa
   // el formulario o busca la imagen, no recién al cargar el comprobante.
@@ -232,6 +240,8 @@ export function abrirMovimientoForm({
 
   let tipoActual = movimiento?.tipo || tipoInicial;
   let categoriaId = movimiento?.categoria_id || null;
+  // Persona a la que corresponde el gasto; null = "Yo".
+  let personaId = movimiento?.persona_id || null;
 
   const error = el("p", { class: "error", role: "alert" });
 
@@ -283,6 +293,7 @@ export function abrirMovimientoForm({
     tipoActual = t;
     categoriaId = null;
     sincronizarTipo();
+    sincronizarPersona();
     cargarUso(); // repinta: placeholder y luego el orden definitivo
     actualizarSelectorCategoria();
     actualizarBotones();
@@ -827,6 +838,7 @@ export function abrirMovimientoForm({
       parseCLP(monto.value) !== Math.round(movimiento.monto) ||
       tipoActual !== movimiento.tipo ||
       categoriaId !== (movimiento.categoria_id || null) ||
+      (tipoActual === "gasto" && personaId !== (movimiento.persona_id || null)) ||
       new Date(fecha.value).toISOString() !== new Date(movimiento.fecha).toISOString() ||
       (detalle.value.trim() || null) !== (movimiento.detalle || null) ||
       activo.checked !== (movimiento.activo !== false) ||
@@ -846,6 +858,20 @@ export function abrirMovimientoForm({
     const base = edicion ? "Guardar cambios" : tipoActual === "ingreso" ? "Guardar ingreso" : "Guardar gasto";
     textoGuardar.textContent = n > 0 ? `${base} · ${formatoCLP(n)}` : base;
     if (typeof sincronizarFechaChips === "function") sincronizarFechaChips();
+    emitirVistaPrevia();
+  }
+  // Vista previa en las tarjetas de la pantalla que abrió el alta: avisa el
+  // movimiento que se está escribiendo (monto, tipo, fecha, activo). Al
+  // cerrar sin guardar se avisa null para volver a los totales reales.
+  function emitirVistaPrevia() {
+    if (edicion || !onVistaPrevia) return;
+    const n = parseCLP(monto.value);
+    onVistaPrevia({
+      tipo: tipoActual,
+      monto: n > 0 ? n : 0,
+      fechaLocal: fecha.value ? fecha.value.slice(0, 10) : "",
+      activo: activo.checked,
+    });
   }
 
   function campo(etiqueta, input) {
@@ -909,6 +935,75 @@ export function abrirMovimientoForm({
     ...checksOpciones,
     ...(esEstimado ? [campo("Frecuencia", frecuencia)] : []),
   ]);
+
+  // --- Persona (solo gastos). `personas` queda en null mientras carga, si
+  // falla o si la tabla no existe: la sección no se muestra y el guardado no
+  // toca la persona. ---
+  let personas = null;
+  const chipsPersona = el("div", {
+    class: "mov-fecha-chips",
+    role: "group",
+    "aria-label": "¿De quién es el gasto?",
+  });
+  const campoPersona = el("div", { class: "campo mov-persona" }, [
+    seccionCab(usuariosIcono, "¿De quién es el gasto?"),
+    chipsPersona,
+  ]);
+  function chipPersona(id, nombrePersona, color) {
+    return el(
+      "button",
+      {
+        type: "button",
+        class: "mov-fecha-chip mov-persona-chip" + (personaId === id ? " activo" : ""),
+        "aria-pressed": String(personaId === id),
+        onClick: () => {
+          personaId = id;
+          sincronizarPersona();
+          actualizarBotones();
+        },
+      },
+      [puntoPersona(color), el("span", { text: nombrePersona })]
+    );
+  }
+  function sincronizarPersona() {
+    campoPersona.style.display = personas && tipoActual === "gasto" ? "" : "none";
+    if (!personas) return;
+    limpiar(chipsPersona);
+    chipsPersona.append(
+      chipPersona(null, NOMBRE_YO, COLOR_YO),
+      // Una archivada solo aparece si el gasto que se edita ya es suyo.
+      ...personas
+        .filter((p) => !p.archivada || p.id === movimiento?.persona_id)
+        .map((p) => chipPersona(p.id, p.nombre, p.color)),
+      el(
+        "button",
+        {
+          type: "button",
+          class: "mov-fecha-chip mov-persona-chip mov-persona-chip--nueva",
+          onClick: () =>
+            abrirPersonaForm({
+              personas,
+              onGuardado: (nueva) => {
+                personas.push(nueva);
+                personaId = nueva.id;
+                sincronizarPersona();
+                actualizarBotones();
+              },
+            }),
+        },
+        [mas(), el("span", { text: "Persona" })]
+      )
+    );
+  }
+  sincronizarPersona();
+  listarPersonas()
+    .then((lista) => {
+      personas = lista;
+      sincronizarPersona();
+    })
+    .catch(() => {
+      /* sin la lista no se ofrece el campo; el gasto se guarda igual */
+    });
 
   // --- "Más opciones": secciona los campos secundarios en un panel
   // colapsable. Solo cambia la presentación: los inputs siguen montados y
@@ -1033,7 +1128,7 @@ export function abrirMovimientoForm({
       ]);
 
   // Orden pensado para registrar rápido: tipo → monto → comercio →
-  // categoría → fecha, y lo secundario en "Más opciones".
+  // categoría → persona → fecha, y lo secundario en "Más opciones".
   const filas = [
     accesos,
     selectorTipoMov,
@@ -1073,6 +1168,7 @@ export function abrirMovimientoForm({
       ),
       chips,
     ]),
+    campoPersona,
     fechaRapida,
     avanzadoWrap,
   ];
@@ -1102,6 +1198,7 @@ export function abrirMovimientoForm({
           pagado: esEstimado ? pagado.checked : false,
           recurrente: esEstimado ? recurrente.checked : false,
           frecuencia: esEstimado && recurrente.checked ? frecuencia.value : null,
+          ...(personas ? { persona_id: tipoActual === "gasto" ? personaId : null } : {}),
         };
         try {
           if (archivoComprobante) {
@@ -1146,6 +1243,7 @@ export function abrirMovimientoForm({
             eliminarComprobante(imagenExistente); // best-effort, no bloquea el guardado
           }
 
+          guardado = true;
           cerrar();
           onGuardado?.();
         } catch (e) {
@@ -1157,6 +1255,9 @@ export function abrirMovimientoForm({
     [el("div", { class: "form-mov-secciones" }, filas), error]
   );
 
+  // true tras guardar: la pantalla recarga sus datos y no hace falta revertir
+  // la vista previa (evita un parpadeo con los totales anteriores).
+  let guardado = false;
   const btnCancelarForm = el("button", { type: "button", class: "mov-cancelar", text: "Cancelar", onClick: () => cerrar() });
   // Panel lateral en escritorio y pantalla completa en móvil (ver CSS
   // .modal-panel--mov); Guardar queda fijo en el pie.
@@ -1170,7 +1271,14 @@ export function abrirMovimientoForm({
     acciones: [btnCancelarForm, btnGuardar],
     claseExtra: "modal-panel--lateral modal-panel--mov",
     claseOverlay: "modal-overlay--lateral",
+    // Cancelar, X, Escape o clic fuera: las tarjetas vuelven a los totales reales.
+    onCerrar: () => {
+      if (!edicion && !guardado) onVistaPrevia?.(null);
+    },
   });
+
+  fecha.addEventListener("input", emitirVistaPrevia);
+  activo.addEventListener("change", emitirVistaPrevia);
 
   function cargarUso() {
     const token = ++usoSecuencia;

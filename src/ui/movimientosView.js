@@ -13,6 +13,9 @@ import {
   calendarioIcono,
   listaIcono,
 } from "./iconos.js";
+import { listarPersonas } from "../data/personas.js";
+import { clavePersona, YO, NOMBRE_YO } from "../logic/personas.js";
+import { puntoPersona } from "./personasSeccion.js";
 import { colorMovimiento } from "./iconosCategoria.js";
 import { nodoIconoCategoria } from "./iconoCategoria.js";
 import { montarPanelResumen, montarKpis } from "./panelResumenView.js";
@@ -85,6 +88,11 @@ export async function montarMovimientos(
     ["pagado", "Solo pagados"],
     ["pendiente", "Solo pendientes"],
   ]);
+  // Persona a la que corresponde el gasto. Solo se muestra si hay alguna
+  // además de "Yo" (ver actualizarOpcionesPersona).
+  const selPersona = selectDe([["", "Todas"]]);
+  const campoPersona = el("label", { text: "Persona" }, [selPersona]);
+  campoPersona.style.display = "none";
   const btnCerrarFiltros = el(
     "button",
     { class: "boton--icono panel-filtros-cerrar", type: "button", "aria-label": "Cerrar filtros" },
@@ -97,6 +105,7 @@ export async function montarMovimientos(
         btnCerrarFiltros,
       ]),
       el("label", { text: "Categoría" }, [selCategoria]),
+      campoPersona,
       el("label", { text: "Ordenar por" }, [selOrden]),
       el("label", { text: "Estado" }, [selEstado]),
       modo === "estimado" ? el("label", { text: "Pago" }, [selPago]) : null,
@@ -137,10 +146,12 @@ export async function montarMovimientos(
   backdropFiltros.addEventListener("click", cerrarFiltros);
 
   // Punto indicador en el botón de filtros: refleja si hay algún filtro
-  // aplicado (categoría, estado o pago). "Ordenar por" no cuenta como
+  // aplicado (categoría, persona, estado o pago). "Ordenar por" no cuenta como
   // filtro, así que selOrden queda afuera a propósito.
   function actualizarIndicadorFiltros() {
-    const hayFiltro = Boolean(selCategoria.value || selEstado.value || selPago.value);
+    const hayFiltro = Boolean(
+      selCategoria.value || selPersona.value || selEstado.value || selPago.value
+    );
     btnFiltros.classList.toggle("boton--filtros--marcado", hayFiltro);
   }
 
@@ -385,6 +396,20 @@ export async function montarMovimientos(
     selCategoria.value = valorPrevio;
   }
 
+  function actualizarOpcionesPersona(personas) {
+    const valorPrevio = selPersona.value;
+    limpiar(selPersona);
+    selPersona.append(
+      el("option", { value: "", text: "Todas" }),
+      el("option", { value: YO, text: NOMBRE_YO }),
+      ...personas.map((p) => el("option", { value: p.id, text: p.nombre }))
+    );
+    const sigue = [...selPersona.options].some((o) => o.value === valorPrevio);
+    selPersona.value = sigue ? valorPrevio : "";
+    campoPersona.style.display = personas.length ? "" : "none";
+    actualizarIndicadorFiltros();
+  }
+
   async function cargarCategorias() {
     try {
       categorias = await listarCategorias();
@@ -416,6 +441,7 @@ export async function montarMovimientos(
   function alAgregarMovimiento() {
     buscador.value = "";
     selCategoria.value = "";
+    selPersona.value = "";
     selEstado.value = "";
     selPago.value = "";
     actualizarIndicadorFiltros();
@@ -438,6 +464,28 @@ export async function montarMovimientos(
     });
   }
 
+  // Movimiento que se está escribiendo en el alta (vista previa en las
+  // tarjetas). null = sin alta abierta: las tarjetas muestran solo lo guardado.
+  let borrador = null;
+
+  // Tarjetas Saldo / Ingresos / Gastos: los movimientos guardados más el
+  // borrador, si cuenta para este período (fecha dentro del rango, monto > 0
+  // y misma regla de activos que filtrarParaCalculos).
+  function pintarKpis(paraTotales) {
+    const cuenta =
+      borrador &&
+      borrador.monto > 0 &&
+      borrador.fechaLocal >= rango.desde &&
+      borrador.fechaLocal <= rango.hasta &&
+      filtrarParaCalculos([borrador], { modo, incluirInactivos: prefs.get("incluirInactivos") }).length > 0;
+    montarKpis(kpis, cuenta ? [...paraTotales, borrador] : paraTotales, { modo, rango });
+  }
+
+  function vistaPrevia(b) {
+    borrador = b;
+    pintarKpis(filtrarParaCalculos(todos, { modo, incluirInactivos: prefs.get("incluirInactivos") }));
+  }
+
   async function abrirModalNuevo() {
     const cats = await asegurarCategorias();
     // Abre en el tipo de la pestaña activa; desde "Todos" queda en gasto.
@@ -445,7 +493,12 @@ export async function montarMovimientos(
       modo,
       categorias: cats,
       tipoInicial: vista === "ingreso" ? "ingreso" : "gasto",
-      onGuardado: alAgregarMovimiento,
+      onVistaPrevia: vistaPrevia,
+      onGuardado: () => {
+        // Las tarjetas mantienen la vista previa hasta que llegan los datos recargados.
+        borrador = null;
+        return alAgregarMovimiento();
+      },
       onImportar: (tipo) => abrirImportar(tipo),
       onEscanearVarios: (archivos, tipo) =>
         importarComprobantes({
@@ -460,6 +513,10 @@ export async function montarMovimientos(
 
   buscador.addEventListener("input", pintarLista);
   selCategoria.addEventListener("change", () => {
+    actualizarIndicadorFiltros();
+    pintarLista();
+  });
+  selPersona.addEventListener("change", () => {
     actualizarIndicadorFiltros();
     pintarLista();
   });
@@ -479,7 +536,13 @@ export async function montarMovimientos(
     error.textContent = "";
     const scrollPrevio = window.scrollY;
     try {
-      todos = await listarMovimientos({ ...rango, modo });
+      const [movimientos, personas] = await Promise.all([
+        listarMovimientos({ ...rango, modo }),
+        // El filtro es secundario: si falla, la lista se muestra igual.
+        listarPersonas().catch(() => null),
+      ]);
+      todos = movimientos;
+      if (personas) actualizarOpcionesPersona(personas);
       repintarTodo();
       window.scrollTo(0, scrollPrevio);
     } catch (e) {
@@ -499,7 +562,7 @@ export async function montarMovimientos(
       modo,
       incluirInactivos: prefs.get("incluirInactivos"),
     });
-    montarKpis(kpis, paraTotales, { modo, rango });
+    pintarKpis(paraTotales);
     montarPanelResumen(aside, paraTotales, {
       onCategoria: (catId) =>
         montarMovimientos(contenedor, { rango, modo, tipo, fechaRef, categoriaInicial: catId, irA }),
@@ -513,6 +576,8 @@ export async function montarMovimientos(
     const filtrados = todos.filter((m) => {
       if (vista !== "todos" && m.tipo !== vista) return false;
       if (selCategoria.value && String(m.categoria_id || "") !== selCategoria.value) return false;
+      // Los ingresos no tienen persona: al filtrar por una, quedan fuera.
+      if (selPersona.value && (m.tipo !== "gasto" || clavePersona(m) !== selPersona.value)) return false;
       const inactivo = m.activo === false;
       if (selEstado.value === "activo" && inactivo) return false;
       if (selEstado.value === "inactivo" && !inactivo) return false;
@@ -695,6 +760,13 @@ export function fila(m, recargar, error, modo, asegurarCategorias) {
   if (inactivo) {
     if (metaHijos.length === 1) metaHijos.push(el("span", { class: "fila-meta-sep", text: "·" }));
     metaHijos.push(el("span", { class: "mov-badge-inactivo", text: "Inactivo" }));
+  }
+
+  // Solo se nombra a la persona cuando el gasto no es propio.
+  if (m.persona && m.tipo === "gasto") {
+    metaHijos.push(
+      el("span", { class: "fila-persona" }, [puntoPersona(m.persona.color), el("span", { text: m.persona.nombre })])
+    );
   }
 
   const claseFila =
