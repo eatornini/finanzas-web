@@ -15,7 +15,7 @@ import {
 } from "./iconos.js";
 import { listarPersonas } from "../data/personas.js";
 import { clavePersona, YO, NOMBRE_YO } from "../logic/personas.js";
-import { puntoPersona } from "./personasSeccion.js";
+import { marcaPersona } from "./avatarPersona.js";
 import { colorMovimiento } from "./iconosCategoria.js";
 import { nodoIconoCategoria } from "./iconoCategoria.js";
 import { montarPanelResumen, montarKpis } from "./panelResumenView.js";
@@ -785,7 +785,7 @@ export function fila(m, recargar, error, modo, asegurarCategorias, onVistaPrevia
   // Solo se nombra a la persona cuando el gasto no es propio.
   if (m.persona && m.tipo === "gasto") {
     metaHijos.push(
-      el("span", { class: "fila-persona" }, [puntoPersona(m.persona.color), el("span", { text: m.persona.nombre })])
+      el("span", { class: "fila-persona" }, [marcaPersona(m.persona), el("span", { text: m.persona.nombre })])
     );
   }
 

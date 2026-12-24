@@ -5,7 +5,8 @@ import { listarMovimientos } from "../data/movimientos.js";
 import { listarCategorias } from "../data/categorias.js";
 import { fila } from "./movimientosView.js";
 import { tarjetaMetrica } from "./categoriaDetalleView.js";
-import { seccionGastosCategoria, tarjetaHead, inicialPersona } from "./resumenView.js";
+import { seccionGastosCategoria, tarjetaHead } from "./resumenView.js";
+import { avatarPersona } from "./avatarPersona.js";
 import { filtrarParaCalculos, calcularTotales } from "../logic/totales.js";
 import { agruparPorFecha } from "../logic/agrupacionMovimientos.js";
 import { clavePersona } from "../logic/personas.js";
@@ -53,7 +54,7 @@ export async function montarPersonaDetalle(contenedor, { rango, tipo, fechaRef, 
     raiz.append(
       btnVolver,
       el("header", { class: "vista-titulo" }, [
-        inicialPersona(persona, "vista-titulo-icono"),
+        avatarPersona(persona, "vista-titulo-icono"),
         el("div", { class: "vista-titulo-cuerpo" }, [
           el("h2", { class: "vista-titulo-txt", text: persona.nombre }),
           el("p", { class: "vista-titulo-sub", text: `Gastos de ${enPeriodo}` }),

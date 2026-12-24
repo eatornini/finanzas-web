@@ -13,7 +13,6 @@ import { engranajeIcono, intercambioIcono, paletaIcono, calendarioIcono, flechaI
 import { tituloVista, iconoTitulo } from "./tituloVista.js";
 import { aplicarAcento, esHexValido, ACENTO_DEFECTO } from "./acento.js";
 import { actualizarAcento } from "../data/perfil.js";
-import { montarSeccionPersonas } from "./personasSeccion.js";
 import { montarSeccionExportarImportar } from "./exportarImportarSeccion.js";
 
 // Sección "Mes estimado": copiar/activar-desactivar/borrar los movimientos
@@ -259,8 +258,6 @@ export async function montarConfiguracion(contenedor, { fechaRef } = {}) {
   }
   sincronizarAcento();
 
-  // Oculta hasta saber si la tabla existe (ver personasSeccion.js).
-  const seccionPersonas = el("section", { class: "panel-tarjeta", hidden: "true" });
   const seccionMesEstimado = el("section", { class: "panel-tarjeta" });
   const seccionExportarImportar = el("section", { class: "panel-tarjeta" });
   const seccionPeligro = el("section", { class: "panel-tarjeta panel-tarjeta--peligro" });
@@ -291,14 +288,12 @@ export async function montarConfiguracion(contenedor, { fechaRef } = {}) {
           ]),
         ]),
       ]),
-      seccionPersonas,
       seccionMesEstimado,
       seccionExportarImportar,
       seccionPeligro,
     ])
   );
 
-  montarSeccionPersonas(seccionPersonas);
   await montarSeccionMesEstimado(seccionMesEstimado, fechaRef);
   montarSeccionExportarImportar(seccionExportarImportar, seccionPeligro, fechaRef);
 }

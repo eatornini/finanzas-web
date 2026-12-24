@@ -530,3 +530,13 @@ drop trigger if exists trg_perfiles_persona_familia on perfiles;
 create trigger trg_perfiles_persona_familia
   after insert on perfiles
   for each row execute function sembrar_persona_familia();
+
+-- Icono, orden y apariencia de "Yo".
+alter table personas
+  add column if not exists icono text,
+  add column if not exists orden integer not null default 0,
+  -- Fila que solo guarda el color y el icono de "Yo". Los gastos propios
+  -- siguen teniendo persona_id null.
+  add column if not exists es_yo boolean not null default false;
+create unique index if not exists personas_un_solo_yo_idx
+  on personas (user_id) where es_yo;

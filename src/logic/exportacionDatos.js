@@ -43,6 +43,8 @@ export function construirArchivoExportacion({ movimientos, categorias, personas 
       id: p.id,
       nombre: p.nombre,
       color: p.color,
+      icono: p.icono ?? null,
+      orden: p.orden ?? 0,
       archivada: Boolean(p.archivada),
     })),
     movimientos: movimientos.map((m) => ({

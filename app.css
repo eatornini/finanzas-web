@@ -3831,6 +3831,9 @@ button.pendiente {
     border: 1px solid var(--borde);
     border-radius: var(--r-md);
   }
+  .cat-iconos-grilla[hidden] {
+    display: none;
+  }
 
   /* Tarjeta de icono: recuadro con glifo centrado y nombre debajo. */
   .cat-icono-op {
@@ -8387,12 +8390,12 @@ button.pendiente {
     border-radius: 50%;
   }
 
-  .persona-inicial {
+  .persona-avatar {
     font-size: 13px;
     font-weight: var(--peso-semibold);
   }
 
-  .vista-titulo-icono.persona-inicial {
+  .vista-titulo-icono.persona-avatar {
     font-size: 18px;
   }
 
@@ -8431,41 +8434,53 @@ button.pendiente {
     display: none;
   }
 
-  .personas-lista {
-    list-style: none;
-    margin: var(--esp-3) 0;
-    padding: 0;
+  .persona-avatar .ms-icono {
+    font-size: 18px;
+    line-height: 1;
   }
 
-  .personas-item {
-    display: flex;
-    align-items: center;
-    gap: var(--esp-3);
-    min-height: 48px;
-    border-bottom: 1px solid var(--borde);
+  .cat-barras-icono.persona-avatar .ms-icono {
+    font-size: 16px;
   }
 
-  .personas-nombre {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .vista-titulo-icono.persona-avatar .ms-icono {
+    font-size: 22px;
+  }
+
+  .persona-marca {
+    display: inline-flex;
+    flex: none;
+  }
+
+  .persona-marca .ms-icono {
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  .fila-persona .persona-marca .ms-icono {
     font-size: 14px;
   }
 
-  .personas-nota {
-    font-size: var(--txt-xs);
-    color: var(--fg-tenue);
+  .cat-icono-op-letra {
+    font-size: 16px;
+    font-weight: var(--peso-semibold);
+    line-height: 1;
   }
 
-  .personas-item--archivada .personas-nombre {
-    color: var(--fg-tenue);
+  .categoria-tarjeta--fija {
+    cursor: default;
   }
 
-  .personas-acciones {
-    display: flex;
-    gap: var(--esp-1);
-    margin-left: auto;
+  .categoria-tarjeta--archivada .persona-avatar,
+  .categoria-tarjeta--archivada .categoria-tarjeta-nombre {
+    opacity: 0.6;
+  }
+
+  .personas-archivadas-titulo {
+    margin: var(--esp-5) 0 var(--esp-3);
+    font-size: 13px;
+    font-weight: var(--peso-semibold);
+    color: var(--fg-tenue);
   }
 
   .menu-mes-lista {

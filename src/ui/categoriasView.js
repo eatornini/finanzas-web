@@ -1,5 +1,15 @@
 import { el, limpiar } from "./dom.js";
 import { listarCategorias, actualizarCategoria, eliminarCategoria } from "../data/categorias.js";
+import {
+  listarPersonas,
+  actualizarPersona,
+  contarGastosPersona,
+  eliminarPersona,
+  personasConIcono,
+  datosYo,
+} from "../data/personas.js";
+import { abrirPersonaForm } from "./personaForm.js";
+import { avatarPersona } from "./avatarPersona.js";
 import { abrirCategoriaForm } from "./categoriaForm.js";
 import { nodoIconoCategoria } from "./iconoCategoria.js";
 import { prefs } from "../prefs.js";
@@ -11,6 +21,7 @@ import {
   etiquetasIcono,
   lupaIcono,
   puntosIcono,
+  usuarioMasIcono,
   mas,
 } from "./iconos.js";
 import { tituloVista } from "./tituloVista.js";
@@ -26,29 +37,37 @@ export function montarCategorias(contenedor) {
   let todas = [];
   const normalizados = new Set();
   let filtroTexto = "";
-  let filtroTipo = "gasto"; // gasto | ingreso (pestañas)
+  let filtroTipo = "gasto"; // gasto | ingreso | persona (pestañas)
+  let personas = null; // null: sin cargar, o la tabla no existe
 
   const error = el("p", { class: "error", role: "alert" });
   const cuerpo = el("div", { class: "categorias-cuerpo" });
-  const abrirNueva = () =>
+  const abrirNueva = () => {
+    if (filtroTipo === "persona") {
+      abrirPersonaForm({ personas: personas || [], onGuardado: recargarPersonas });
+      return;
+    }
     abrirCategoriaForm({
       modoInicial: modo,
       tipoInicial: filtroTipo,
       categoriasExistentes: todas,
       onGuardado: recargar,
     });
+  };
 
+  const textoNueva = el("span", { text: "Nueva categoría" });
   const btnNueva = el("button", { class: "boton--primario categorias-btn-nueva", onClick: abrirNueva }, [
     mas(),
-    el("span", { text: "Nueva categoría" }),
+    textoNueva,
   ]);
+  const subtitulo = el("p", {});
 
   const cabecera = el("div", { class: "categorias-cabecera" }, [
     el("div", { class: "categorias-cabecera-texto" }, [
       tituloVista(
         etiquetasIcono,
         "Categorías",
-        `Organiza las categorías del modo ${modo === "estimado" ? "Estimado" : "Real"}.`
+        subtitulo
       ),
     ]),
     btnNueva,
@@ -63,10 +82,12 @@ export function montarCategorias(contenedor) {
       render();
     },
   });
-  // Pestañas Gastos / Ingresos con su cantidad (reemplazan al desplegable
+  // Pestañas Gastos / Ingresos / Personas con su cantidad (reemplazan al desplegable
   // "Todas" y a las tarjetas con los totales).
-  const conteoTab = { gasto: el("span", { class: "categorias-tab-conteo" }), ingreso: el("span", { class: "categorias-tab-conteo" }) };
-  const tabs = ["gasto", "ingreso"].map((t) =>
+  const TABS = { gasto: "Gastos", ingreso: "Ingresos", persona: "Personas" };
+  const conteoTab = {};
+  for (const t of Object.keys(TABS)) conteoTab[t] = el("span", { class: "categorias-tab-conteo" });
+  const tabs = Object.keys(TABS).map((t) =>
     el(
       "button",
       {
@@ -77,7 +98,7 @@ export function montarCategorias(contenedor) {
           render();
         },
       },
-      [el("span", { text: t === "gasto" ? "Gastos" : "Ingresos" }), conteoTab[t]]
+      [el("span", { text: TABS[t] }), conteoTab[t]]
     )
   );
   const selectorTabs = el(
@@ -108,6 +129,18 @@ export function montarCategorias(contenedor) {
   };
 
   recargar();
+  recargarPersonas();
+
+  // Las personas se cargan aparte: si fallan, las categorías siguen andando.
+  async function recargarPersonas() {
+    if (filtroTipo === "persona") error.textContent = "";
+    try {
+      personas = await listarPersonas();
+      render();
+    } catch (e) {
+      if (filtroTipo === "persona") error.textContent = "No se pudieron cargar las personas.";
+    }
+  }
 
   async function recargar() {
     error.textContent = "";
@@ -165,11 +198,29 @@ export function montarCategorias(contenedor) {
     cerrarMenus();
     limpiar(cuerpo);
 
+    const enPersonas = filtroTipo === "persona";
+    textoNueva.textContent = enPersonas ? "Nueva persona" : "Nueva categoría";
+    subtitulo.textContent = enPersonas
+      ? "A quién corresponde cada gasto, en Real y Estimado."
+      : `Organiza las categorías del modo ${modo === "estimado" ? "Estimado" : "Real"}.`;
+    inputBuscar.placeholder = enPersonas ? "Buscar persona..." : "Buscar categoría...";
+    inputBuscar.setAttribute("aria-label", enPersonas ? "Buscar persona" : "Buscar categoría");
+
     for (const b of tabs) {
+      if (b.dataset.tipo === "persona") b.style.display = personas ? "" : "none";
       const activo = b.dataset.tipo === filtroTipo;
       b.classList.toggle("activo", activo);
       b.setAttribute("aria-pressed", String(activo));
-      conteoTab[b.dataset.tipo].textContent = String(grupoOrdenado(b.dataset.tipo).filter(coincide).length);
+      const elementos =
+        b.dataset.tipo === "persona"
+          ? [datosYo(), ...(personas || []).filter((p) => !p.archivada)]
+          : grupoOrdenado(b.dataset.tipo);
+      conteoTab[b.dataset.tipo].textContent = String(elementos.filter(coincide).length);
+    }
+
+    if (enPersonas) {
+      renderPersonas();
+      return;
     }
 
     const grupo = grupoOrdenado(filtroTipo);
@@ -216,6 +267,142 @@ export function montarCategorias(contenedor) {
     );
   }
 
+  function renderPersonas() {
+    const activas = personas.filter((p) => !p.archivada);
+    const archivadas = personas.filter((p) => p.archivada && coincide(p));
+    const conIcono = personasConIcono();
+    const yo = datosYo();
+
+    const editar = (p) => abrirPersonaForm({ persona: p, personas, onGuardado: recargarPersonas });
+    // Sin la migración 011 no hay dónde guardar la apariencia de "Yo".
+    const editarYo = conIcono
+      ? () => abrirPersonaForm({ persona: yo, personas, esYo: true, onGuardado: recargarPersonas })
+      : null;
+
+    const tiles = [];
+    if (coincide(yo)) {
+      tiles.push(
+        tarjetaBase(
+          avatarPersona(yo, "categoria-tarjeta-icono"),
+          yo.nombre,
+          editarYo,
+          editarYo ? menu(yo.nombre, [["Editar", lapiz, false, editarYo]]) : null
+        )
+      );
+    }
+    for (const p of activas.filter(coincide)) {
+      const i = activas.indexOf(p);
+      tiles.push(
+        tarjetaBase(
+          avatarPersona(p, "categoria-tarjeta-icono"),
+          p.nombre,
+          () => editar(p),
+          menu(p.nombre, [
+            ...(conIcono
+              ? [
+                  ["Subir", flechaArribaCirculo, i <= 0, () => moverPersona(activas, i, i - 1)],
+                  ["Bajar", flechaAbajoCirculo, i === activas.length - 1, () => moverPersona(activas, i, i + 1)],
+                ]
+              : []),
+            ["Editar", lapiz, false, () => editar(p)],
+            ["Eliminar", basura, false, () => quitarPersona(p), true],
+          ])
+        )
+      );
+    }
+    if (!filtroTexto) {
+      tiles.push(
+        el("button", { type: "button", class: "categoria-tarjeta categoria-tarjeta--nueva", onClick: abrirNueva }, [
+          el("span", { class: "categoria-tarjeta-icono" }, [usuarioMasIcono()]),
+          el("span", { class: "categoria-tarjeta-nombre", text: "Nueva persona" }),
+        ])
+      );
+    }
+
+    if (!tiles.length && !archivadas.length) {
+      cuerpo.append(
+        el("div", { class: "categorias-vacio" }, [
+          el("p", { class: "vacio", text: `No hay personas con "${inputBuscar.value.trim()}".` }),
+        ])
+      );
+      return;
+    }
+    if (tiles.length) cuerpo.append(el("div", { class: "categorias-grid" }, tiles));
+    if (archivadas.length) {
+      cuerpo.append(
+        el("h3", { class: "personas-archivadas-titulo", text: "Archivadas" }),
+        el(
+          "div",
+          { class: "categorias-grid" },
+          archivadas.map((p) => {
+            const t = tarjetaBase(
+              avatarPersona(p, "categoria-tarjeta-icono"),
+              p.nombre,
+              () => editar(p),
+              menu(p.nombre, [
+                ["Restaurar", flechaArribaCirculo, false, () => archivarPersona(p, false)],
+                ["Editar", lapiz, false, () => editar(p)],
+              ])
+            );
+            t.classList.add("categoria-tarjeta--archivada");
+            return t;
+          })
+        )
+      );
+    }
+    cuerpo.append(
+      el("p", {
+        class: "categorias-ayuda",
+        text: conIcono
+          ? "Toca una persona para cambiar su nombre, color o icono. La asignas al agregar o editar un gasto, en “¿De quién es el gasto?”."
+          : "Toca una persona para cambiar su nombre o color. La asignas al agregar o editar un gasto, en “¿De quién es el gasto?”.",
+      })
+    );
+  }
+
+  async function moverPersona(activas, desde, hasta) {
+    const orden = [...activas];
+    orden.splice(hasta, 0, ...orden.splice(desde, 1));
+    try {
+      await Promise.all(orden.map((p, i) => (p.orden === i ? null : actualizarPersona(p.id, { orden: i }))));
+      await recargarPersonas();
+    } catch (e) {
+      error.textContent = "No se pudo reordenar.";
+    }
+  }
+
+  async function archivarPersona(p, archivada) {
+    try {
+      await actualizarPersona(p.id, { archivada });
+      await recargarPersonas();
+    } catch (e) {
+      error.textContent = archivada ? "No se pudo archivar a la persona." : "No se pudo restaurar a la persona.";
+    }
+  }
+
+  // Con gastos a su nombre se archiva, para no perder el historial.
+  async function quitarPersona(p) {
+    try {
+      const n = await contarGastosPersona(p.id);
+      if (n > 0) {
+        const gastos = n === 1 ? "1 gasto" : `${n} gastos`;
+        if (
+          confirm(
+            `${p.nombre} tiene ${gastos}. Se archivará: no aparecerá al agregar gastos y su historial se conserva. ¿Continuar?`
+          )
+        ) {
+          await archivarPersona(p, true);
+        }
+        return;
+      }
+      if (!confirm(`¿Eliminar a ${p.nombre}?`)) return;
+      await eliminarPersona(p.id);
+      await recargarPersonas();
+    } catch (e) {
+      error.textContent = "No se pudo eliminar a la persona.";
+    }
+  }
+
   function tarjeta(c, grupo) {
     const indice = grupo.indexOf(c);
 
@@ -230,6 +417,13 @@ export function montarCategorias(contenedor) {
     const abrirEdicion = () =>
       abrirCategoriaForm({ categoria: c, modoInicial: modo, categoriasExistentes: todas, onGuardado: recargar });
 
+    return tarjetaBase(icono, c.nombre, abrirEdicion, menuAcciones(c, grupo, indice));
+  }
+
+  // Tarjeta común a categorías y personas. Sin `abrirEdicion` no es editable.
+  function tarjetaBase(icono, nombre, abrirEdicion, menuNodo) {
+    const contenido = [icono, el("span", { class: "categoria-tarjeta-nombre", text: nombre }), menuNodo];
+    if (!abrirEdicion) return el("div", { class: "categoria-tarjeta categoria-tarjeta--fija" }, contenido);
     return el(
       "div",
       {
@@ -249,22 +443,19 @@ export function montarCategorias(contenedor) {
           }
         },
       },
-      [
-        icono,
-        el("span", { class: "categoria-tarjeta-nombre", text: c.nombre }),
-        menuAcciones(c, grupo, indice),
-      ]
+      contenido
     );
   }
 
-  function menuAcciones(c, grupo, indice) {
+  // Menú "⋮". `acciones`: [etiqueta, icono, deshabilitado, acción, peligro].
+  function menu(nombre, acciones) {
     const popover = el("div", { class: "categoria-menu", hidden: "true", role: "menu" });
 
     const btnMenu = el(
       "button",
       {
         class: "boton--icono categoria-tarjeta-menu-boton",
-        "aria-label": `Acciones de ${c.nombre}`,
+        "aria-label": `Acciones de ${nombre}`,
         "aria-haspopup": "true",
         title: "Acciones",
         onClick: (e) => {
@@ -296,17 +487,21 @@ export function montarCategorias(contenedor) {
       return b;
     };
 
-    popover.append(
-      item("Subir", flechaArribaCirculo, indice <= 0, () =>
-        intercambiarOrden(c, grupo[indice - 1])
-      ),
-      item("Bajar", flechaAbajoCirculo, indice === grupo.length - 1, () =>
-        intercambiarOrden(c, grupo[indice + 1])
-      ),
-      item("Editar", lapiz, false, () =>
-        abrirCategoriaForm({ categoria: c, modoInicial: modo, categoriasExistentes: todas, onGuardado: recargar })
-      ),
-      item(
+    popover.append(...acciones.map((a) => item(...a)));
+    return el("div", { class: "categoria-tarjeta-menu" }, [btnMenu, popover]);
+  }
+
+  function menuAcciones(c, grupo, indice) {
+    return menu(c.nombre, [
+      ["Subir", flechaArribaCirculo, indice <= 0, () => intercambiarOrden(c, grupo[indice - 1])],
+      ["Bajar", flechaAbajoCirculo, indice === grupo.length - 1, () => intercambiarOrden(c, grupo[indice + 1])],
+      [
+        "Editar",
+        lapiz,
+        false,
+        () => abrirCategoriaForm({ categoria: c, modoInicial: modo, categoriasExistentes: todas, onGuardado: recargar }),
+      ],
+      [
         "Eliminar",
         basura,
         false,
@@ -319,11 +514,9 @@ export function montarCategorias(contenedor) {
             error.textContent = "No se pudo borrar la categoría.";
           }
         },
-        true
-      )
-    );
-
-    return el("div", { class: "categoria-tarjeta-menu" }, [btnMenu, popover]);
+        true,
+      ],
+    ]);
   }
 
   async function intercambiarOrden(a, b) {

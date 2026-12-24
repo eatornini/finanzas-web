@@ -3,10 +3,9 @@ import { montarModal } from "./modal.js";
 import { crearMovimiento, actualizarMovimiento, buscarMovimientoDuplicado } from "../data/movimientos.js";
 import { usoCategorias, sugerenciasComercio, categoriaPorComercio } from "../data/rpc.js";
 import { abrirCategoriaForm } from "./categoriaForm.js";
-import { listarPersonas } from "../data/personas.js";
-import { NOMBRE_YO, COLOR_YO } from "../logic/personas.js";
+import { listarPersonas, datosYo } from "../data/personas.js";
 import { abrirPersonaForm } from "./personaForm.js";
-import { puntoPersona } from "./personasSeccion.js";
+import { marcaPersona } from "./avatarPersona.js";
 import { formatoCLP, parseCLP } from "../logic/dinero.js";
 import { nodoIconoCategoria } from "./iconoCategoria.js";
 import {
@@ -960,7 +959,7 @@ export function abrirMovimientoForm({
     seccionCab(usuariosIcono, "¿De quién es el gasto?"),
     chipsPersona,
   ]);
-  function chipPersona(id, nombrePersona, color) {
+  function chipPersona(id, persona) {
     return el(
       "button",
       {
@@ -973,7 +972,7 @@ export function abrirMovimientoForm({
           actualizarBotones();
         },
       },
-      [puntoPersona(color), el("span", { text: nombrePersona })]
+      [marcaPersona(persona), el("span", { text: persona.nombre })]
     );
   }
   function sincronizarPersona() {
@@ -981,11 +980,11 @@ export function abrirMovimientoForm({
     if (!personas) return;
     limpiar(chipsPersona);
     chipsPersona.append(
-      chipPersona(null, NOMBRE_YO, COLOR_YO),
+      chipPersona(null, datosYo()),
       // Una archivada solo aparece si el gasto que se edita ya es suyo.
       ...personas
         .filter((p) => !p.archivada || p.id === movimiento?.persona_id)
-        .map((p) => chipPersona(p.id, p.nombre, p.color)),
+        .map((p) => chipPersona(p.id, p)),
       el(
         "button",
         {

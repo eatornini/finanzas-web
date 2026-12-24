@@ -4,22 +4,24 @@
 // la cuenta sin tener que migrarlos.
 export const YO = "yo";
 export const NOMBRE_YO = "Yo";
-export const COLOR_YO = "var(--acento-texto)";
+export const YO_DEFECTO = { nombre: NOMBRE_YO, color: "var(--acento-texto)", icono: null };
 
 export function clavePersona(m) {
   return m.persona_id || YO;
 }
 
 // Agrupa los gastos por persona, de mayor a menor. Ignora los ingresos.
-export function agruparGastosPorPersona(movimientos) {
+// `yo`: apariencia de los gastos propios.
+export function agruparGastosPorPersona(movimientos, yo = YO_DEFECTO) {
   const grupos = new Map();
   for (const m of movimientos) {
     if (m.tipo !== "gasto") continue;
     const clave = clavePersona(m);
     const g = grupos.get(clave) || {
       clave,
-      nombre: clave === YO ? NOMBRE_YO : m.persona?.nombre || "Persona",
-      color: clave === YO ? COLOR_YO : m.persona?.color || "#8a8f98",
+      nombre: clave === YO ? yo.nombre : m.persona?.nombre || "Persona",
+      color: clave === YO ? yo.color : m.persona?.color || "#8a8f98",
+      icono: (clave === YO ? yo.icono : m.persona?.icono) || null,
       total: 0,
       cantidad: 0,
     };
@@ -44,7 +46,7 @@ export function errorNombrePersona(nombre, personas = []) {
   const repetida = personas.find((p) => normalizarNombrePersona(p.nombre).toLowerCase() === clave);
   if (repetida) {
     return repetida.archivada
-      ? "Esa persona está archivada. Puedes restaurarla en Configuración."
+      ? "Esa persona está archivada. Puedes restaurarla en Categorías > Personas."
       : "Ya tienes una persona con ese nombre.";
   }
   return null;

@@ -24,6 +24,8 @@ import { colorMovimiento } from "./iconosCategoria.js";
 import { etiquetaPeriodo } from "../logic/periodos.js";
 import { montarKpis } from "./panelResumenView.js";
 import { agruparGastosPorPersona, YO } from "../logic/personas.js";
+import { listarPersonas, datosYo } from "../data/personas.js";
+import { avatarPersona } from "./avatarPersona.js";
 import { medidasGrafico, crearTooltip } from "./graficos.js";
 
 const MESES_ABBR = [
@@ -610,18 +612,10 @@ function categoriasVisibles(grupos) {
   ];
 }
 
-// Círculo con la inicial de la persona, en su color.
-export function inicialPersona(persona, clase) {
-  const nodo = el("span", { class: `${clase} persona-inicial`, "aria-hidden": "true", text: [...persona.nombre][0].toUpperCase() });
-  nodo.style.color = persona.color;
-  nodo.style.background = `color-mix(in srgb, ${persona.color} 16%, transparent)`;
-  return nodo;
-}
-
 // Cuánto corresponde a cada persona. Devuelve null si todos los gastos del
 // período son propios: no hay nada que comparar.
 function seccionGastosPersona(movimientos, enPeriodo, verPersona) {
-  const grupos = agruparGastosPorPersona(movimientos);
+  const grupos = agruparGastosPorPersona(movimientos, datosYo());
   if (!grupos.some((g) => g.clave !== YO)) return null;
   const total = grupos.reduce((s, g) => s + g.total, 0);
 
@@ -645,7 +639,7 @@ function seccionGastosPersona(movimientos, enPeriodo, verPersona) {
             },
             [
               el("div", { class: "cat-barras-fila" }, [
-                inicialPersona(g, "cat-barras-icono"),
+                avatarPersona(g, "cat-barras-icono"),
                 el("span", { class: "cat-barras-nombre", text: g.nombre }),
                 el("span", { class: "cat-barras-monto", text: valorOculto(g.total) }),
                 el("span", { class: "cat-barras-pct", text: pctCategoria(g.total, total) }),
@@ -992,6 +986,8 @@ export async function montarResumen(contenedor, { rango, tipo, fechaRef, modo, i
       [movimientos, ultimos] = await Promise.all([
         listarMovimientos({ ...rango, modo }),
         listarUltimosAgregados({ modo }),
+        // Solo por la apariencia de "Yo" (datosYo): si falla, se usa la de defecto.
+        listarPersonas().catch(() => null),
       ]);
       pintar();
     } catch (e) {

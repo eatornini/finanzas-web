@@ -5,18 +5,25 @@ const SELECT_BASE =
   "id, nombre, monto, tipo, modo, pagado, activo, recurrente, frecuencia, " +
   "categoria_id, fecha, fecha_local, detalle, " +
   "categoria:categorias(nombre, color, icono, emoji)";
-const SELECT = `${SELECT_BASE}, persona_id, persona:personas(nombre, color)`;
 
-// Las personas llegan con la migración 010. Si todavía no se ejecutó, la
-// consulta se repite sin esos campos en vez de dejar la app sin datos.
+// Las personas llegan con la migración 010 y su icono con la 011. Si falta
+// alguna, la consulta se repite con menos campos en vez de dejar la app sin
+// datos.
+const SELECTS = [
+  `${SELECT_BASE}, persona_id, persona:personas(nombre, color, icono)`,
+  `${SELECT_BASE}, persona_id, persona:personas(nombre, color)`,
+  SELECT_BASE,
+];
 const FALTA_COLUMNA = new Set(["42703", "PGRST200", "PGRST204"]);
-let conPersonas = true;
+let nivel = 0;
 
 // `armar` recibe las columnas y devuelve la consulta lista para ejecutar.
 export async function consultarMovimientos(armar) {
-  const resultado = await armar(conPersonas ? SELECT : SELECT_BASE);
-  if (conPersonas && resultado.error && FALTA_COLUMNA.has(resultado.error.code)) {
-    conPersonas = false;
+  const usado = nivel;
+  const resultado = await armar(SELECTS[usado]);
+  if (resultado.error && usado < SELECTS.length - 1 && FALTA_COLUMNA.has(resultado.error.code)) {
+    // Consultas en paralelo pueden fallar juntas: solo se baja un escalón.
+    nivel = Math.max(nivel, usado + 1);
     return consultarMovimientos(armar);
   }
   return verificar(resultado);

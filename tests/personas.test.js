@@ -22,6 +22,17 @@ describe("agruparGastosPorPersona", () => {
       [YO, "Yo", 1200, 2],
     ]);
   });
+
+  it("usa la apariencia elegida para Yo y el icono de cada persona", () => {
+    const grupos = agruparGastosPorPersona(
+      [gasto(10), gasto(5, "a", { nombre: "Ana", color: "#e5484d", icono: "woman" })],
+      { nombre: "Yo", color: "#0090ff", icono: "person" }
+    );
+    expect(grupos.map((g) => [g.color, g.icono])).toEqual([
+      ["#0090ff", "person"],
+      ["#e5484d", "woman"],
+    ]);
+  });
 });
 
 describe("errorNombrePersona", () => {

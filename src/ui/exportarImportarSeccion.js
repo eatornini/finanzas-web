@@ -476,6 +476,8 @@ export function montarSeccionExportarImportar(seccion, seccionPeligro, fechaInic
             const creada = await crearPersona({
               nombre: normalizarNombrePersona(p.nombre),
               color: p.color,
+              icono: p.icono ?? null,
+              orden: p.orden ?? 0,
               archivada: Boolean(p.archivada),
             });
             id = creada.id;

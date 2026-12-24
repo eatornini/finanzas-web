@@ -1,19 +1,31 @@
 // Alta y edición de una persona (a quién corresponde un gasto). Se abre desde
-// el formulario de movimiento y desde Configuración.
+// el formulario de movimiento y desde Categorías > Personas. Usa los mismos
+// selectores de color e icono que el formulario de categoría.
 import { el } from "./dom.js";
 import { montarModal } from "./modal.js";
-import { crearPersona, actualizarPersona } from "../data/personas.js";
-import { coloresSugeridos } from "../logic/coloresCategoria.js";
-import { errorNombrePersona, normalizarNombrePersona } from "../logic/personas.js";
-import { usuariosIcono } from "./iconos.js";
+import { crearPersona, actualizarPersona, guardarYo, personasConIcono } from "../data/personas.js";
+import { errorNombrePersona, normalizarNombrePersona, NOMBRE_YO } from "../logic/personas.js";
+import { campoCab, campoBloque, crearSelectorColor, crearSelectorIcono } from "./selectoresApariencia.js";
+import { usuariosIcono, notaIcono, mas } from "./iconos.js";
 
-export function abrirPersonaForm({ persona = null, personas = [], onGuardado }) {
+const ICONOS_POPULARES = [
+  { icono: "", nombre: "Inicial", texto: "A" },
+  { icono: "person", nombre: "Persona" },
+  { icono: "woman", nombre: "Mujer" },
+  { icono: "man", nombre: "Hombre" },
+  { icono: "girl", nombre: "Niña" },
+  { icono: "boy", nombre: "Niño" },
+  { icono: "child_care", nombre: "Bebé" },
+  { icono: "family_restroom", nombre: "Familia" },
+  { icono: "favorite", nombre: "Pareja" },
+  { icono: "pets", nombre: "Mascota" },
+];
+
+// `esYo`: edita la apariencia de "Yo" (el nombre no cambia).
+export function abrirPersonaForm({ persona = null, personas = [], esYo = false, onGuardado }) {
   const edicion = Boolean(persona);
-  const otras = personas.filter((p) => p.id !== persona?.id);
-  const sugeridos = coloresSugeridos(otras.map((p) => p.color), 8);
-  const colores =
-    persona?.color && !sugeridos.includes(persona.color) ? [persona.color, ...sugeridos] : sugeridos;
-  let color = persona?.color || colores[0];
+  const otras = personas.filter((p) => !persona || p.id !== persona.id);
+  const conIcono = personasConIcono();
 
   const error = el("p", { class: "error", role: "alert" });
   const nombre = el("input", {
@@ -24,46 +36,45 @@ export function abrirPersonaForm({ persona = null, personas = [], onGuardado }) 
     placeholder: "Ej. Esposa",
     value: persona?.nombre || "",
   });
+  if (esYo) nombre.disabled = true;
 
-  const swatches = colores.map((c) => {
-    const b = el("button", { type: "button", class: "cat-swatch", "aria-label": `Usar color ${c}` });
-    b.style.background = c;
-    b.style.setProperty("--swatch-color", c);
-    b.addEventListener("click", () => {
-      color = c;
-      sincronizarColor();
-    });
-    return b;
-  });
-  function sincronizarColor() {
-    swatches.forEach((b, i) => {
-      b.classList.toggle("activo", colores[i] === color);
-      b.setAttribute("aria-pressed", String(colores[i] === color));
-    });
-  }
-  sincronizarColor();
+  // El color por defecto de "Yo" es el acento de la app, no un hex.
+  const colorPropio = /^#[0-9a-f]{6}$/i.test(persona?.color || "") ? persona.color.toLowerCase() : null;
+  const selectorColor = crearSelectorColor({ inicial: colorPropio, elegido: Boolean(colorPropio) });
+  selectorColor.sugerir(otras.map((p) => p.color));
+  const selectorIcono = conIcono
+    ? crearSelectorIcono({ icono: persona?.icono || "", populares: ICONOS_POPULARES })
+    : null;
 
-  const btnGuardar = el("button", {
-    type: "submit",
-    form: "form-persona",
-    class: "boton--primario",
-    text: edicion ? "Guardar cambios" : "Agregar",
-  });
+  const btnGuardar = el(
+    "button",
+    { type: "submit", form: "form-persona", class: "boton--primario" },
+    edicion ? ["Guardar"] : [mas(), el("span", { text: "Crear persona" })]
+  );
 
   const form = el(
     "form",
     {
       id: "form-persona",
+      class: "cat-form-wrap",
       onSubmit: async (ev) => {
         ev.preventDefault();
-        error.textContent = errorNombrePersona(nombre.value, otras) || "";
+        error.textContent = (!esYo && errorNombrePersona(nombre.value, otras)) || "";
         if (error.textContent) return;
         btnGuardar.disabled = true;
-        const datos = { nombre: normalizarNombrePersona(nombre.value), color };
+        const apariencia = {
+          color: selectorColor.valor(),
+          ...(selectorIcono ? { icono: selectorIcono.valor().icono } : {}),
+        };
+        const datos = { nombre: normalizarNombrePersona(nombre.value), ...apariencia };
+        // Las nuevas van al final de la lista.
+        const orden = Math.max(-1, ...otras.map((p) => p.orden ?? 0)) + 1;
         try {
-          const guardada = edicion
+          const guardada = esYo
+            ? await guardarYo(apariencia)
+            : edicion
             ? await actualizarPersona(persona.id, datos)
-            : await crearPersona(datos);
+            : await crearPersona({ ...datos, orden });
           cerrar();
           onGuardado?.(guardada);
         } catch (e) {
@@ -75,14 +86,13 @@ export function abrirPersonaForm({ persona = null, personas = [], onGuardado }) 
     },
     [
       el("div", { class: "cat-form" }, [
-        el("div", { class: "cat-campo" }, [
-          el("label", { class: "mov-seccion-titulo", for: "persona-nombre", text: "Nombre" }),
+        campoBloque(
+          campoCab(notaIcono, "Nombre", { forId: "persona-nombre" }),
           nombre,
-        ]),
-        el("div", { class: "cat-campo" }, [
-          el("span", { class: "mov-seccion-titulo", text: "Color" }),
-          el("div", { class: "cat-swatches", role: "group", "aria-label": "Color" }, swatches),
-        ]),
+          esYo ? `“${NOMBRE_YO}” eres tú: los gastos quedan a tu nombre si no eliges a otra persona.` : null
+        ),
+        selectorColor.nodo,
+        selectorIcono?.nodo,
       ]),
       error,
     ]
@@ -94,5 +104,7 @@ export function abrirPersonaForm({ persona = null, personas = [], onGuardado }) 
     icono: usuariosIcono,
     contenido: form,
     acciones: [el("button", { type: "button", text: "Cancelar", onClick: () => cerrar() }), btnGuardar],
+    claseExtra: "modal-panel--ancho modal-panel--lateral",
+    claseOverlay: "modal-overlay--lateral",
   });
 }
