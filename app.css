@@ -4195,6 +4195,11 @@ button.pendiente {
     background: var(--bg-elevado);
     box-shadow: var(--sombra-popover);
   }
+  /* El transform del contenedor encierra el z-index del menú: se eleva la
+     tarjeta entera para que las siguientes no lo tapen. */
+  .categoria-tarjeta:has(.categoria-menu:not([hidden])) {
+    z-index: 10;
+  }
   .categoria-menu[hidden] {
     display: none;
   }
