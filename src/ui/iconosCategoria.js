@@ -32,7 +32,7 @@ const REGLAS = [
   { rx: /trabajo|freelance|proyecto|negocio/i, icono: maletinIcono },
 ];
 
-function iconoPorPalabras(texto) {
+export function iconoPorPalabras(texto) {
   for (const { rx, icono } of REGLAS) {
     if (rx.test(texto)) return icono;
   }

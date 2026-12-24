@@ -15,7 +15,7 @@ import {
 } from "./iconos.js";
 import { colorMovimiento } from "./iconosCategoria.js";
 import { nodoIconoCategoria } from "./iconoCategoria.js";
-import { montarPanelResumen, montarKpis } from "./panelResumenView.js";
+import { montarPanelResumen, montarBalance } from "./panelResumenView.js";
 import { abrirMovimientoForm } from "./movimientoForm.js";
 import { importarListaMovimientos, importarComprobantes } from "./importarListaForm.js";
 import { filtrarParaCalculos, calcularTotales } from "../logic/totales.js";
@@ -248,10 +248,8 @@ export async function montarMovimientos(
   const lista = el("div", { class: "lista lista-grupos" });
   const contador = el("p", { class: "contador-lista" });
 
-  // Franja de KPIs (saldo, ingresos, gastos y pagos/gasto diario): ocupa
-  // todo el ancho, entre el encabezado y la lista. En móvil reemplaza al
-  // antiguo "Balance actual".
-  const kpis = el("section", { class: "kpis", "aria-label": "Resumen del período" });
+  // Bloque de saldo: ocupa todo el ancho, entre el encabezado y la lista.
+  const balance = el("section", { class: "balance", "aria-label": "Resumen del período" });
 
   // Encabezado de la página: vive sobre el fondo general, FUERA de la tarjeta.
   // A la izquierda: icono + título + contador + subtítulo. A la derecha,
@@ -274,8 +272,8 @@ export async function montarMovimientos(
     ]),
   ]);
 
-  // Cada grupo (fecha o categoría) se pinta como su propia tarjeta
-  // independiente dentro de `lista`; no hay una tarjeta contenedora general.
+  // `lista` es una sola hoja, tipo cartola: cada grupo (fecha o categoría) es
+  // un tramo de ella, no una tarjeta aparte.
   const principal = el("div", { class: "movimientos-principal" }, [
     barraLista,
     error,
@@ -286,7 +284,7 @@ export async function montarMovimientos(
   contenedor.append(
     el("div", { class: "vista-movimientos", "data-modo": modo }, [
       encabezado,
-      kpis,
+      balance,
       el("div", { class: "movimientos-cuerpo" }, [principal, aside]),
     ])
   );
@@ -499,7 +497,7 @@ export async function montarMovimientos(
       modo,
       incluirInactivos: prefs.get("incluirInactivos"),
     });
-    montarKpis(kpis, paraTotales, { modo, rango });
+    montarBalance(balance, paraTotales, { modo, rango });
     montarPanelResumen(aside, paraTotales, {
       onCategoria: (catId) =>
         montarMovimientos(contenedor, { rango, modo, tipo, fechaRef, categoriaInicial: catId, irA }),
@@ -545,8 +543,8 @@ export async function montarMovimientos(
       return [...grupos].sort((a, b) => dir * (totalGrupo(a) - totalGrupo(b)));
     }
 
-    // Cada grupo es una tarjeta propia: encabezado (fecha/categoría + total)
-    // y, debajo, sus movimientos. Sin tarjeta contenedora general.
+    // Cada grupo: encabezado (fecha/categoría + total) y, debajo, sus
+    // movimientos.
     function pintarGrupo(claveGrupo, etiqueta, movimientosGrupo, icono, etiquetaRelativa = null) {
       const filasWrap = el("div", { class: "lista-grupo-filas" });
       const { btn, colapsado } = grupoHeader(
