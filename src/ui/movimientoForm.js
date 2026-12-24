@@ -226,8 +226,8 @@ export function abrirMovimientoForm({
   // Varios comprobantes elegidos de una vez en "Escanear comprobante": si se
   // pasa, recibe (archivos, tipo) y este formulario se cierra.
   onEscanearVarios = null,
-  // Solo en alta: recibe { tipo, monto, fechaLocal, activo } mientras se
-  // completa el formulario, y null si se cierra sin guardar.
+  // Recibe el movimiento tal como va quedando mientras se completa el
+  // formulario (con `id` si es una edición), y null si se cierra sin guardar.
   onVistaPrevia = null,
 }) {
   // El motor OCR se inicializa en segundo plano mientras el usuario completa
@@ -860,17 +860,28 @@ export function abrirMovimientoForm({
     if (typeof sincronizarFechaChips === "function") sincronizarFechaChips();
     emitirVistaPrevia();
   }
-  // Vista previa en las tarjetas de la pantalla que abrió el alta: avisa el
-  // movimiento que se está escribiendo (monto, tipo, fecha, activo). Al
-  // cerrar sin guardar se avisa null para volver a los totales reales.
+  // Vista previa en la pantalla que abrió el formulario: avisa el movimiento
+  // que se está escribiendo. Al cerrar sin guardar se avisa null para volver
+  // a los valores reales.
   function emitirVistaPrevia() {
-    if (edicion || !onVistaPrevia) return;
+    if (!onVistaPrevia) return;
     const n = parseCLP(monto.value);
+    // La fecha original se respeta si no se tocó: el campo no guarda segundos.
+    const mismaFecha = edicion && fecha.value === isoAInputLocal(movimiento.fecha);
     onVistaPrevia({
+      ...(edicion ? { id: movimiento.id } : {}),
       tipo: tipoActual,
       monto: n > 0 ? n : 0,
-      fechaLocal: fecha.value ? fecha.value.slice(0, 10) : "",
       activo: activo.checked,
+      pagado: esEstimado && pagado.checked,
+      categoria_id: categoriaId,
+      categoria: categorias.find((c) => c.id === categoriaId) || null,
+      ...(mismaFecha
+        ? { fecha: movimiento.fecha, fecha_local: movimiento.fecha_local }
+        : {
+            fecha: fecha.value ? new Date(fecha.value).toISOString() : "",
+            fecha_local: fecha.value.slice(0, 10),
+          }),
     });
   }
 
@@ -1271,14 +1282,15 @@ export function abrirMovimientoForm({
     acciones: [btnCancelarForm, btnGuardar],
     claseExtra: "modal-panel--lateral modal-panel--mov",
     claseOverlay: "modal-overlay--lateral",
-    // Cancelar, X, Escape o clic fuera: las tarjetas vuelven a los totales reales.
+    // Cancelar, X, Escape o clic fuera: la pantalla vuelve a los valores reales.
     onCerrar: () => {
-      if (!edicion && !guardado) onVistaPrevia?.(null);
+      if (!guardado) onVistaPrevia?.(null);
     },
   });
 
   fecha.addEventListener("input", emitirVistaPrevia);
   activo.addEventListener("change", emitirVistaPrevia);
+  pagado.addEventListener("change", emitirVistaPrevia);
 
   function cargarUso() {
     const token = ++usoSecuencia;

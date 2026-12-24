@@ -464,9 +464,18 @@ export async function montarMovimientos(
     });
   }
 
-  // Movimiento que se está escribiendo en el alta (vista previa en las
-  // tarjetas). null = sin alta abierta: las tarjetas muestran solo lo guardado.
+  // Movimiento que se está escribiendo en el formulario (vista previa).
+  // null = sin formulario abierto: se muestra solo lo guardado. Un alta solo
+  // suma en las tarjetas; una edición (trae `id`) reemplaza al movimiento
+  // original en toda la pantalla.
   let borrador = null;
+
+  const enRango = (m) => m.fecha_local >= rango.desde && m.fecha_local <= rango.hasta;
+
+  function movimientosVigentes() {
+    if (!borrador?.id) return todos;
+    return todos.map((m) => (m.id === borrador.id ? { ...m, ...borrador } : m)).filter(enRango);
+  }
 
   // Tarjetas Saldo / Ingresos / Gastos: los movimientos guardados más el
   // borrador, si cuenta para este período (fecha dentro del rango, monto > 0
@@ -474,15 +483,22 @@ export async function montarMovimientos(
   function pintarKpis(paraTotales) {
     const cuenta =
       borrador &&
+      !borrador.id &&
       borrador.monto > 0 &&
-      borrador.fechaLocal >= rango.desde &&
-      borrador.fechaLocal <= rango.hasta &&
+      enRango(borrador) &&
       filtrarParaCalculos([borrador], { modo, incluirInactivos: prefs.get("incluirInactivos") }).length > 0;
     montarKpis(kpis, cuenta ? [...paraTotales, borrador] : paraTotales, { modo, rango });
   }
 
   function vistaPrevia(b) {
+    const eraEdicion = Boolean(borrador?.id);
     borrador = b;
+    if (b?.id || eraEdicion) {
+      const scrollPrevio = window.scrollY;
+      repintarTodo();
+      window.scrollTo(0, scrollPrevio);
+      return;
+    }
     pintarKpis(filtrarParaCalculos(todos, { modo, incluirInactivos: prefs.get("incluirInactivos") }));
   }
 
@@ -542,11 +558,13 @@ export async function montarMovimientos(
         listarPersonas().catch(() => null),
       ]);
       todos = movimientos;
+      borrador = null;
       if (personas) actualizarOpcionesPersona(personas);
       repintarTodo();
       window.scrollTo(0, scrollPrevio);
     } catch (e) {
       todos = [];
+      borrador = null;
       limpiar(lista);
       contador.textContent = "";
       error.textContent = "No se pudo conectar. ";
@@ -558,7 +576,7 @@ export async function montarMovimientos(
   // datos de nuevo a la red — lo usa el toggle de ocultar montos (shell.js).
   function repintarTodo() {
     pintarLista();
-    const paraTotales = filtrarParaCalculos(todos, {
+    const paraTotales = filtrarParaCalculos(movimientosVigentes(), {
       modo,
       incluirInactivos: prefs.get("incluirInactivos"),
     });
@@ -573,7 +591,8 @@ export async function montarMovimientos(
   function pintarLista() {
     limpiar(lista);
     const texto = buscador.value.trim().toLowerCase();
-    const filtrados = todos.filter((m) => {
+    const vigentes = movimientosVigentes();
+    const filtrados = vigentes.filter((m) => {
       if (vista !== "todos" && m.tipo !== vista) return false;
       if (selCategoria.value && String(m.categoria_id || "") !== selCategoria.value) return false;
       // Los ingresos no tienen persona: al filtrar por una, quedan fuera.
@@ -624,13 +643,13 @@ export async function montarMovimientos(
       );
       filasWrap.hidden = colapsado;
       for (const m of movimientosGrupo) {
-        filasWrap.append(fila(m, recargar, error, modo, asegurarCategorias));
+        filasWrap.append(fila(m, recargar, error, modo, asegurarCategorias, vistaPrevia));
       }
       lista.append(el("section", { class: "panel-tarjeta lista-grupo" }, [btn, filasWrap]));
     }
 
-    badge.textContent = String(todos.length);
-    if (todos.length === 0) {
+    badge.textContent = String(vigentes.length);
+    if (vigentes.length === 0) {
       lista.append(
         el("section", { class: "panel-tarjeta" }, [
           el("p", { class: "vacio", text: "No hay movimientos en este período." }),
@@ -662,13 +681,14 @@ export async function montarMovimientos(
         );
       }
     }
-    contador.textContent = `Mostrando ${filtrados.length} de ${todos.length} movimientos`;
+    contador.textContent = `Mostrando ${filtrados.length} de ${vigentes.length} movimientos`;
   }
 
   return { repintar: repintarTodo };
 }
 
-export function fila(m, recargar, error, modo, asegurarCategorias) {
+// `onVistaPrevia` (opcional): recibe el movimiento mientras se edita.
+export function fila(m, recargar, error, modo, asegurarCategorias, onVistaPrevia = null) {
   const signo = m.tipo === "ingreso" ? "+" : "−";
   const cat = m.categoria ? m.categoria.nombre : "Sin categoría";
   const color = colorMovimiento(m);
@@ -682,7 +702,7 @@ export function fila(m, recargar, error, modo, asegurarCategorias) {
 
   async function abrirEdicion() {
     const categorias = await asegurarCategorias();
-    abrirMovimientoForm({ modo, categorias, movimiento: m, onGuardado: recargar });
+    abrirMovimientoForm({ modo, categorias, movimiento: m, onGuardado: recargar, onVistaPrevia });
   }
 
   const borrar = el(
