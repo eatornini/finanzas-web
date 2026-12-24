@@ -38,7 +38,7 @@ export async function montarMovimientos(
   const buscador = el("input", {
     class: "buscador",
     type: "search",
-    placeholder: "Buscar movimiento…",
+    placeholder: "Buscar",
     "aria-label": "Buscar movimientos",
   });
   const btnFiltros = el(
@@ -357,6 +357,7 @@ export async function montarMovimientos(
         movimientosGrupo.every((m) => m.pagado === true)
           ? el("span", { class: "lista-grupo-pagado", title: "Todos pagados" }, [check(), "Pagado"])
           : null,
+        el("span", { class: "linea-boleta", "aria-hidden": "true" }),
         totales,
       ]
     );

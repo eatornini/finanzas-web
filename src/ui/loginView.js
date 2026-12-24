@@ -2,14 +2,9 @@ import { el, limpiar } from "./dom.js";
 import { iniciarSesion, iniciarConGoogle, registrarse, enviarResetPassword } from "../auth.js";
 import { validarRegistro } from "../logic/cuentas.js";
 import {
+  camaraIcono,
   graficoIcono,
   graficoTortaIcono,
-  escudoIcono,
-  utensiliosIcono,
-  carroIcono,
-  saludPulsoIcono,
-  alcanciaIcono,
-  flechaArribaCirculo,
   sobreIcono,
   candadoIcono,
   ojoIcono,
@@ -205,8 +200,7 @@ export function montarLogin(contenedor) {
     });
     const boton = botonEnvio("Entrar", flechaDer);
     form.append(
-      el("h1", { text: "Bienvenido de vuelta" }),
-      el("p", { class: "login-nota", text: "Inicia sesión en tu cuenta para continuar." }),
+      el("h1", { text: "Inicia sesión" }),
       campoEmail,
       campoPass,
       el("div", { class: "login-olvido" }, [enlace("¿Olvidaste tu contraseña?", "reset")]),
@@ -350,27 +344,27 @@ function columnaIdentidad() {
       el("span", { class: "login-marca-logo" }, [logoAppIcono()]),
       el("div", { class: "login-marca-txt" }, [
         el("span", { class: "login-marca-nombre", text: "Finanzas" }),
-        el("span", { class: "login-marca-tagline", text: "Controla tu dinero, vive tranquilo" }),
+        el("span", { class: "login-marca-tagline", text: "Controla tu dinero" }),
       ]),
     ]),
     el("div", { class: "login-hero" }, [
-      el("h2", { class: "login-hero-titulo" }, ["Tus finanzas", el("br"), "en un solo lugar"]),
+      el("h2", { class: "login-hero-titulo" }, ["Cuánto entró, cuánto salió y cuánto queda"]),
       el("p", {
         class: "login-hero-sub",
         text:
-          "Registra tus gastos, organiza tus categorías y toma mejores decisiones para alcanzar tus objetivos.",
+          "Anota tus ingresos y gastos en pesos y revisa el saldo de cada semana, mes o año.",
       }),
     ]),
     el("ul", { class: "login-features" }, [
-      featureItem(graficoIcono, "azul", "Control total", "Visualiza tus ingresos y gastos"),
-      featureItem(graficoTortaIcono, "violeta", "Organiza", "Crea tus propias categorías"),
-      featureItem(escudoIcono, "verde", "Más tranquilidad", "Toma el control de tu futuro"),
+      featureItem(camaraIcono, "Comprobantes", "Lee el monto y el comercio desde una foto"),
+      featureItem(graficoIcono, "Real y estimado", "Compara lo que planeaste con lo que gastaste"),
+      featureItem(graficoTortaIcono, "Categorías", "Crea las tuyas y mira en qué se va el dinero"),
     ]),
   ]);
 }
 
 function columnaIlustracion() {
-  return el("div", { class: "login-ilu-col", "aria-hidden": "true" }, [ilustracionFinanzas()]);
+  return el("div", { class: "login-ilu-col", "aria-hidden": "true" }, [cartolaEjemplo()]);
 }
 
 // Texto legal bajo la tarjeta del formulario. Son spans con el color de
@@ -386,8 +380,8 @@ function pieLegal() {
   ]);
 }
 
-function featureItem(fabricaIcono, tono, titulo, desc) {
-  return el("li", { class: `login-feature login-feature--${tono}` }, [
+function featureItem(fabricaIcono, titulo, desc) {
+  return el("li", { class: "login-feature" }, [
     el("span", { class: "login-feature-icono" }, [fabricaIcono()]),
     el("div", { class: "login-feature-txt" }, [
       el("span", { class: "login-feature-titulo", text: titulo }),
@@ -396,40 +390,33 @@ function featureItem(fabricaIcono, tono, titulo, desc) {
   ]);
 }
 
-// Composición financiera: gráfico de barras de fondo + tarjetas flotantes
-// ("Balance del mes" y categorías) ligeramente superpuestas. Puramente
-// decorativa y construida con nodos, sin imágenes.
-function ilustracionFinanzas() {
-  const alturas = [40, 58, 48, 76, 44, 92, 60, 100];
-  const barras = alturas.map((h) => {
-    const b = el("span", { class: "login-ilu-barra" });
-    b.style.height = `${h}%`;
-    return b;
-  });
-
-  return el("div", { class: "login-ilu", "aria-hidden": "true" }, [
-    el("span", { class: "login-ilu-chispa" }, [el("i"), el("i"), el("i")]),
-    el("div", { class: "login-ilu-grafico" }, barras),
-    el("div", { class: "login-ilu-tarjeta login-ilu-tarjeta--balance" }, [
-      el("span", { class: "login-ilu-balance-icono" }, [flechaArribaCirculo()]),
-      el("div", { class: "login-ilu-balance-txt" }, [
-        el("span", { class: "login-ilu-balance-label", text: "Balance del mes" }),
-        el("span", { class: "login-ilu-balance-valor", text: "$102.112" }),
-      ]),
+// Cartola de ejemplo: movimientos de un mes con línea punteada de boleta y el
+// saldo en la misma tarjeta azul de la app. Decorativa, sin imágenes; el
+// saldo es la suma exacta de las filas.
+function cartolaEjemplo() {
+  return el("div", { class: "cartola" }, [
+    el("div", { class: "cartola-cabecera" }, [
+      el("span", { text: "Movimientos del mes" }),
+      el("span", { class: "cartola-nota", text: "Ejemplo" }),
     ]),
-    el("div", { class: "login-ilu-tarjeta login-ilu-tarjeta--cats" }, [
-      catFila(utensiliosIcono, "alimentos", "Alimentos", "- $42.830", "neg"),
-      catFila(carroIcono, "transporte", "Transporte", "- $20.000", "neg"),
-      catFila(saludPulsoIcono, "salud", "Salud", "- $15.500", "neg"),
-      catFila(alcanciaIcono, "ahorro", "Ahorro", "+ $50.000", "pos"),
+    el("div", { class: "cartola-filas" }, [
+      filaCartola("Sueldo", "+ $1.250.000", true),
+      filaCartola("Arriendo", "− $420.000"),
+      filaCartola("Supermercado", "− $184.300"),
+      filaCartola("Cuentas básicas", "− $56.070"),
+      filaCartola("Transporte", "− $48.200"),
+    ]),
+    el("div", { class: "cartola-saldo" }, [
+      el("span", { text: "Saldo disponible" }),
+      el("span", { class: "cartola-saldo-valor", text: "$541.430" }),
     ]),
   ]);
 }
 
-function catFila(fabricaIcono, tono, nombre, monto, signo) {
-  return el("div", { class: `login-ilu-cat login-ilu-cat--${tono}` }, [
-    el("span", { class: "login-ilu-cat-icono" }, [fabricaIcono()]),
-    el("span", { class: "login-ilu-cat-nombre", text: nombre }),
-    el("span", { class: `login-ilu-cat-monto login-ilu-cat-monto--${signo}`, text: monto }),
+function filaCartola(nombre, monto, esIngreso = false) {
+  return el("div", { class: "cartola-fila" }, [
+    el("span", { text: nombre }),
+    el("span", { class: "linea-boleta" }),
+    el("span", { class: `cartola-monto${esIngreso ? " cartola-monto--ingreso" : ""}`, text: monto }),
   ]);
 }

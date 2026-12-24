@@ -326,7 +326,7 @@ function graficoEvolucion(puntos, granularidad, onAbrir) {
           "text",
           {
             x: cx(i) + (derecha ? 10 : -10),
-            y: Math.max(M.top + 10, y(p.balanceAcumulado) - 10),
+            y: Math.max(12, y(p.balanceAcumulado) - 14),
             class: "evo-etiqueta-ingreso",
             "text-anchor": derecha ? "start" : "end",
           },

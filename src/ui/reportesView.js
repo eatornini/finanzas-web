@@ -348,14 +348,21 @@ function graficoComparacion(referencia, anterior) {
   // curvas), para que la conclusión se lea sin pasar el cursor.
   const diff = vRef - vAnt;
   if (diff !== 0) {
-    const derecha = xc < M.izq + anchoTrazo * 0.7;
+    // Los acumulados nunca bajan: a la derecha de hoy queda libre el espacio
+    // bajo ambas líneas y a la izquierda el que está sobre ellas. Si arriba no
+    // cabe, el texto va debajo.
+    const derecha = xc + (M.movil ? 110 : 150) < M.ancho;
     const xb = xc + (derecha ? 14 : -14);
     const yA = y(vAnt);
     const yR = y(vRef);
     const clase = diff < 0 ? "cmp-llave--bien" : "cmp-llave--mal";
     const anchor = derecha ? "start" : "end";
     const xt = xb + (derecha ? 10 : -10);
-    const ym = (yA + yR) / 2;
+    const arriba = Math.min(yA, yR) - 30;
+    const ym =
+      !derecha && arriba >= M.top + 12
+        ? arriba
+        : Math.min(Math.max(yA, yR) + 20, M.top + altoTrazo - 24);
     nodos.push(
       elSvg("line", { x1: xb, y1: yA, x2: xb, y2: yR, class: `cmp-llave ${clase}` }),
       elSvg("line", { x1: xb - 4, y1: yA, x2: xb + 4, y2: yA, class: `cmp-llave ${clase}` }),

@@ -19,6 +19,9 @@
     --borde: #e4e7ec;
     --acento: #0966DF;
     --acento-fg: #ffffff;
+    /* Acento usado como texto o icono: en tema oscuro se aclara para que
+       se lea sobre las tarjetas; deriva del acento que elija la persona. */
+    --acento-texto: var(--acento);
     --acento-tenue: #e8f0fe;
     /* Fondo suave azulado de botones y del bloque destacado de saldo. */
     --acento-suave: #E6EFF9;
@@ -32,11 +35,11 @@
     --estimado-fg: #ffffff;
     --pendiente: #9a5b00;
 
-    --esp-1: 2px;
+    --esp-1: 4px;
     --esp-2: 8px;
     --esp-3: 12px;
-    --esp-4: 15px;
-    --esp-5: 15px;
+    --esp-4: 16px;
+    --esp-5: 24px;
     --esp-6: 32px;
 
     --r-sm: 8px;
@@ -44,7 +47,7 @@
     --r-lg: 14px;
     --r-pill: 999px;
 
-    --txt-xs: 0.85rem;
+    --txt-xs: 12px;
     --txt-sm: 0.8125rem;
     --txt-base: 13px;
     --txt-lg: 17px;
@@ -66,7 +69,7 @@
     --peso-semibold: 600;
     --peso-bold: 500;
 
-    --fuente-principal: "Stack Sans Text", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --fuente-principal: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
     font-family: var(--fuente-principal);
   }
 
@@ -81,6 +84,7 @@
       --fg-tenue: #9aa4b2;
       --borde: #2a313c;
       --acento: #0966DF;
+      --acento-texto: color-mix(in srgb, var(--acento) 55%, #ffffff);
       --acento-fg: #ffffff;
       --acento-tenue: color-mix(in srgb, #5b9bd8 18%, transparent);
       --acento-suave: color-mix(in srgb, var(--acento) 16%, var(--bg-elevado));
@@ -102,6 +106,12 @@
     color-scheme: light;
   }
 
+  @media (max-width: 720px) {
+    :root {
+      --esp-5: 16px;
+    }
+  }
+
   :root[data-tema="oscuro"] {
     color-scheme: dark;
     --bg: #12161c;
@@ -112,6 +122,7 @@
     --fg-tenue: #9aa4b2;
     --borde: #2a313c;
     --acento: #0966DF;
+    --acento-texto: color-mix(in srgb, var(--acento) 55%, #ffffff);
     --acento-fg: #ffffff;
     --acento-tenue: color-mix(in srgb, #5b9bd8 18%, transparent);
     --acento-suave: color-mix(in srgb, var(--acento) 16%, var(--bg-elevado));
@@ -522,7 +533,6 @@
     /* padding: var(--esp-3) var(--esp-4); */
     /* font-size: var(--txt-base); */
     font-weight: var(--peso-semibold);
-    box-shadow: 0 2px 6px color-mix(in srgb, var(--acento) 25%, transparent);
     padding: .6em 1.3em;
     font-size: 15px;
 }
@@ -555,7 +565,7 @@
 
   .boton--secundario {
     border-color: var(--acento);
-    color: var(--acento);
+    color: var(--acento-texto);
     background: transparent;
     font-weight: var(--peso-semibold);
   }
@@ -594,7 +604,7 @@
   .mov-seccion-icono {
     display: inline-flex;
     flex: none;
-    color: var(--acento);
+    color: var(--acento-texto);
   }
 
   .mov-seccion-icono svg {
@@ -608,7 +618,7 @@
     padding: var(--esp-1) var(--esp-1) var(--esp-1) var(--esp-2);
     border: none;
     background: transparent;
-    color: var(--acento);
+    color: var(--acento-texto);
     font-size: var(--txt-sm);
     font-weight: var(--peso-semibold);
   }
@@ -822,10 +832,11 @@
     border: none;
     background: transparent;
     color: var(--fg-tenue);
-    padding: var(--esp-3);
+    min-height: 36px;
+    padding: 0 var(--esp-3);
     border-radius: var(--r-md);
     font-weight: var(--peso-medio);
-    font-size: 13px;
+    font-size: 14px;
 }
 
   .nav-boton:hover:not(.activo) {
@@ -835,10 +846,8 @@
 
 .nav-boton.activo {
     background: var(--acento-tenue);
-    color: var(--acento);
-    /* font-weight: var(--peso-semibold); */
+    color: var(--acento-texto);
     font-weight: var(--peso-bold);
-    font-size: 13px;
 }
 
   .nav-icono {
@@ -847,8 +856,8 @@
   }
 
   .nav-icono svg {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
   }
 
   /* --- Pie de la barra lateral (perfil + salir) --- */
@@ -879,7 +888,7 @@
     flex: none;
     border-radius: 50%;
     background: var(--acento-tenue);
-    color: var(--acento);
+    color: var(--acento-texto);
     font-weight: var(--peso-bold);
     font-size: var(--txt-sm);
   }
@@ -928,8 +937,7 @@
 
   /* --- Selectores de la barra superior --- */
   .selector-periodo,
-  .selector-modo,
-  .nav {
+  .selector-modo {
     display: flex;
     flex-wrap: wrap;
     gap: var(--esp-2);
@@ -1146,7 +1154,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--esp-3);
-    padding: 17px;
+    padding: 16px;
     border-bottom: 1px solid var(--borde);
     background: var(--bg-elevado);
 }
@@ -1173,7 +1181,7 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    color: var(--acento);
+    color: var(--acento-texto);
     background: color-mix(in srgb, var(--acento) 12%, transparent);
   }
 
@@ -1217,7 +1225,7 @@
   }
 
  .modal-cuerpo {
-    padding: 23px;
+    padding: 24px;
 }
 
   .confirmacion-duplicado p {
@@ -1314,7 +1322,7 @@
     display: flex;
     justify-content: flex-end;
     gap: var(--esp-3);
-    padding: var(--esp-4) 23px;
+    padding: var(--esp-4) 24px;
     border-top: 1px solid var(--borde);
     background: var(--bg-elevado);
   }
@@ -1365,7 +1373,7 @@
 
   .overlay-carga-icono {
     display: flex;
-    color: var(--acento);
+    color: var(--acento-texto);
   }
 
   .overlay-carga-icono svg {
@@ -2037,7 +2045,7 @@
   .agregar-menu button svg {
     width: 18px;
     height: 18px;
-    color: var(--acento);
+    color: var(--acento-texto);
   }
 
   /* Escritorio: al salir el encabezado de pantalla (ver movimientosView.js)
@@ -2661,8 +2669,6 @@ button.pendiente {
   .grupo-resumen h3 {
     margin: 0;
     font-size: var(--txt-sm);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     color: var(--fg-tenue);
   }
 
@@ -3017,7 +3023,7 @@ button.pendiente {
     padding: 1px 6px;
     border-radius: 999px;
     background: var(--acento-tenue);
-    color: var(--acento);
+    color: var(--acento-texto);
     font-size: var(--txt-xs);
     font-weight: var(--peso-medio);
     vertical-align: middle;
@@ -3037,12 +3043,10 @@ button.pendiente {
 
   .reportes-tabla-sin-datos {
     color: var(--fg-tenue);
-    font-style: italic;
   }
 
   .valor-sin-datos {
     color: var(--fg-tenue);
-    font-style: italic;
     font-size: var(--txt-sm);
   }
 
@@ -3181,7 +3185,7 @@ button.pendiente {
     height: 28px;
     flex: none;
     border-radius: var(--r-sm);
-    color: var(--acento);
+    color: var(--acento-texto);
 }
 
   .saldo-cabecera-icono svg {
@@ -3222,7 +3226,7 @@ button.pendiente {
     justify-content: center;
     width: 44px;
     flex: none;
-    color: var(--acento);
+    color: var(--acento-texto);
   }
 
   .saldo-hero-icono svg {
@@ -3395,7 +3399,7 @@ button.pendiente {
   }
 
   .valor-balance {
-    color: var(--acento);
+    color: var(--acento-texto);
   }
 
   .dona {
@@ -4543,7 +4547,7 @@ button.pendiente {
     margin: 0;
     font-size: var(--txt-sm);
     font-weight: var(--peso-semibold);
-    color: var(--acento);
+    color: var(--acento-texto);
   }
 
   .expimp-preview-linea--secundaria {
@@ -4594,7 +4598,7 @@ button.pendiente {
   .boton--chip.activo {
     background: var(--acento-tenue);
     border-color: var(--acento);
-    color: var(--acento);
+    color: var(--acento-texto);
   }
 
   /* --- Iconografía de títulos (sistema Lucide, coherente en toda la app) --- */
@@ -4628,8 +4632,9 @@ button.pendiente {
     width: 44px;
     height: 44px;
     border-radius: var(--r-md);
-    color: var(--acento);
-    background: color-mix(in srgb, var(--acento) 12%, transparent);
+    color: var(--fg-tenue);
+    background: var(--bg-elevado);
+    border: 1px solid var(--borde);
   }
 
   .vista-titulo-icono svg {
@@ -4665,12 +4670,12 @@ button.pendiente {
     display: inline-flex;
     align-items: center;
     flex: none;
-    color: var(--acento);
+    color: var(--fg-tenue);
   }
 
   .titulo-icono svg {
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
   }
 
   /* Título de bloque (NIVEL 3): compacto, sin mayúsculas, sin contenedor de
@@ -4775,7 +4780,6 @@ button.pendiente {
     padding: 0 var(--esp-5);
     font-size: 15px;
     font-weight: var(--peso-bold);
-    box-shadow: 0 4px 10px color-mix(in srgb, var(--acento) 25%, transparent);
 }
 
   .login-boton-primario svg {
@@ -4823,7 +4827,7 @@ button.pendiente {
     border: none;
     background: transparent;
     padding: var(--esp-1);
-    color: var(--acento);
+    color: var(--acento-texto);
     font-size: var(--txt-sm);
     font-weight: var(--peso-medio);
   }
@@ -4846,17 +4850,7 @@ button.pendiente {
     justify-content: center;
     gap: var(--esp-6);
     padding: var(--esp-6) var(--esp-5);
-    background: radial-gradient(
-        1100px 560px at 31% -26%,
-        color-mix(in srgb, var(--acento) 14%, var(--bg-pagina)) 0%,
-        transparent 60%
-      ),
-      radial-gradient(
-        900px 520px at 105% 112%,
-        color-mix(in srgb, var(--acento) 9%, var(--bg-pagina)) 0%,
-        transparent 55%
-      ),
-      var(--bg-pagina);
+    background: var(--bg-pagina);
   }
 
   /* En pantallas angostas no se apila el bloque de identidad completo:
@@ -4924,7 +4918,7 @@ button.pendiente {
   }
 
   .login-legal-enlace {
-    color: var(--acento);
+    color: var(--acento-texto);
     font-weight: var(--peso-medio);
   }
 
@@ -4947,11 +4941,7 @@ button.pendiente {
       gap: var(--esp-5);
       max-width: 420px;
       justify-self: start;
-      /* La ilustración y el formulario quedan centrados en su fila (herencia
-         de .login-pagina), pero el bloque de marca/título/features arranca
-         pegado arriba, como en la referencia. */
-      align-self: start;
-      margin-top: var(--esp-6);
+      align-self: center;
     }
 
     /* De vuelta a hijos normales de `.login-identidad` (ya no ítems sueltos
@@ -4967,19 +4957,8 @@ button.pendiente {
       margin-right: 0;
     }
 
-    /* Nudge solo de escritorio: alinea la marca con la ilustración de al
-       lado, como en la referencia. En mobile no aplica (la marca es el
-       primer ítem de la columna, sin nada que alinear). */
-    .login-marca {
-      position: relative;
-      top: 30px;
-    }
-
-    /* Baja el título/descripción y las ventajas que siguen en el flujo,
-       sin alterar la posición de la marca. Solo aplica en escritorio: en
-       mobile el espaciado ya lo da el gap entre secciones apiladas. */
     .login-hero {
-      margin-top: calc(var(--esp-6) * 3);
+      margin-top: var(--esp-6);
     }
 
     .login-ilu-col {
@@ -5008,7 +4987,6 @@ button.pendiente {
     border-radius: var(--r-lg);
     color: var(--acento-fg);
     background: var(--acento);
-    box-shadow: 0 8px 20px color-mix(in srgb, var(--acento) 30%, transparent);
   }
 
   .login-marca-logo svg {
@@ -5051,268 +5029,107 @@ button.pendiente {
 
   .login-features {
     list-style: none;
-    margin: var(--esp-5) 0 0;
+    margin: var(--esp-2) 0 0;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--esp-5);
+    gap: var(--esp-4);
   }
 
   .login-feature {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--esp-3);
   }
 
   .login-feature-icono {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
     flex: none;
-    border-radius: 50%;
+    padding-top: 2px;
+    color: var(--fg-tenue);
   }
 
   .login-feature-icono svg {
-    width: 24px;
-    height: 24px;
-  }
-
-  .login-feature--azul .login-feature-icono {
-    color: var(--acento);
-    background: color-mix(in srgb, var(--acento) 15%, transparent);
-  }
-
-  .login-feature--violeta .login-feature-icono {
-    color: #7c5cff;
-    background: color-mix(in srgb, #7c5cff 15%, transparent);
-  }
-
-  .login-feature--verde .login-feature-icono {
-    color: var(--ingreso);
-    background: color-mix(in srgb, var(--ingreso) 15%, transparent);
+    width: 18px;
+    height: 18px;
   }
 
   .login-feature-txt {
     display: flex;
     flex-direction: column;
-    line-height: 1.3;
+    line-height: 20px;
   }
 
   .login-feature-titulo {
-    font-weight: var(--peso-semibold);
-    font-size: var(--txt-lg);
+    font-weight: var(--peso-medio);
+    font-size: 15px;
   }
 
- .login-feature-desc {
+  .login-feature-desc {
     color: var(--fg-tenue);
     font-size: 14px;
-}
+  }
 
-  /* --- Ilustración financiera (decorativa, sin imágenes) ---
-     Vive centrada dentro de .login-ilu-col, su propia columna. */
-  .login-ilu {
-    position: relative;
+  /* --- Cartola de ejemplo (decorativa, sin imágenes) --- */
+  .cartola {
     width: 100%;
-    max-width: 420px;
-    height: 360px;
-    left: -34px;
-  }
-
- .login-ilu-grafico {
-    position: absolute;
-    left: 14%;
-    right: 2%;
-    top: 48px;
-    height: 190px;
-    display: flex;
-    align-items: flex-end;
-    gap: 4%;
-    padding: var(--esp-4);
-    border-radius: var(--r-lg);
-    background: var(--bg-elevado);
+    max-width: 400px;
+    padding: var(--esp-2);
     border: 1px solid var(--borde);
-    box-shadow: 0 20px 45px color-mix(in srgb, var(--acento) 12%, transparent);
-}
-
-  .login-ilu-barra {
-    flex: 1;
-    min-width: 0;
-    border-radius: 6px 6px 3px 3px;
-    background: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--acento) 45%, var(--bg-elevado)) 0%,
-      color-mix(in srgb, var(--acento) 14%, var(--bg-elevado)) 100%
-    );
-  }
-
-  .login-ilu-barra:nth-child(even) {
-    opacity: 0.55;
-  }
-
-.login-ilu-tarjeta {
-    position: absolute;
-    border-radius: var(--r-lg);
+    border-radius: 16px;
     background: var(--bg-elevado);
-    border: 1px solid var(--borde);
-    box-shadow: 0 16px 40px 
-color-mix(in srgb, var(--acento) 16%, transparent);
-    left: 161px;
-}
-
-.login-ilu-tarjeta--balance {
-    top: 0;
-    left: 28px;
-    display: flex;
-    align-items: center;
-    gap: var(--esp-3);
-    padding: var(--esp-3) var(--esp-4);
-}
-
-  .login-ilu-balance-icono {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    flex: none;
-    border-radius: 50%;
-    color: var(--ingreso);
-    background: color-mix(in srgb, var(--ingreso) 16%, transparent);
-  }
-
-  .login-ilu-balance-icono svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .login-ilu-balance-txt {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.25;
-  }
-
-  .login-ilu-balance-label {
-    color: var(--fg-tenue);
-    font-size: var(--txt-xs);
-  }
-
-  .login-ilu-balance-valor {
-    font-size: var(--txt-lg);
-    font-weight: var(--peso-bold);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
     font-variant-numeric: tabular-nums;
   }
 
-.login-ilu-tarjeta--cats {
-    right: 0;
-    bottom: 0;
-    width: 64%;
+  .cartola-cabecera {
     display: flex;
-    flex-direction: column;
-    gap: var(--esp-2);
-    padding: var(--esp-4);
-    /* position: absolute; */
-}
-
-  .login-ilu-cat {
-    display: grid;
-    grid-template-columns: 30px 1fr auto;
-    align-items: center;
-    gap: var(--esp-3);
-  }
-
-  .login-ilu-cat-icono {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    flex: none;
-    border-radius: 50%;
-  }
-
-  .login-ilu-cat-icono svg {
-    width: 16px;
-    height: 16px;
-  }
-
-  .login-ilu-cat--alimentos .login-ilu-cat-icono {
-    color: #e0a44a;
-    background: color-mix(in srgb, #e0a44a 18%, transparent);
-  }
-
-  .login-ilu-cat--transporte .login-ilu-cat-icono {
-    color: var(--gasto);
-    background: color-mix(in srgb, var(--gasto) 16%, transparent);
-  }
-
-  .login-ilu-cat--salud .login-ilu-cat-icono {
-    color: #c2185b;
-    background: color-mix(in srgb, #c2185b 16%, transparent);
-  }
-
-  .login-ilu-cat--ahorro .login-ilu-cat-icono {
-    color: var(--ingreso);
-    background: color-mix(in srgb, var(--ingreso) 16%, transparent);
-  }
-
-  .login-ilu-cat-nombre {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: var(--txt-sm);
+    justify-content: space-between;
+    padding: var(--esp-3) var(--esp-4);
+    font-size: 14px;
     font-weight: var(--peso-medio);
   }
 
-  .login-ilu-cat-monto {
-    font-size: var(--txt-sm);
-    font-weight: var(--peso-bold);
-    font-variant-numeric: tabular-nums;
+  .cartola-nota {
+    color: var(--fg-tenue);
+    font-weight: var(--peso-normal);
   }
 
-  .login-ilu-cat-monto--neg {
-    color: var(--gasto);
+  .cartola-filas {
+    padding: var(--esp-1) var(--esp-4) var(--esp-4);
   }
 
-  .login-ilu-cat-monto--pos {
+  .cartola-fila {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-2);
+    height: 36px;
+    font-size: 14px;
+  }
+
+  .cartola-monto {
+    font-weight: var(--peso-medio);
+  }
+
+  .cartola-monto--ingreso {
     color: var(--ingreso);
   }
 
-.login-ilu-chispa {
-    position: absolute;
-    top: 4px;
-    right: 12%;
-    width: 42px;
-    height: 42px;
-    display: none;
-}
-
-  .login-ilu-chispa i {
-    position: absolute;
-    width: 4px;
-    height: 16px;
-    border-radius: var(--r-pill);
+  .cartola-saldo {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: var(--esp-4);
+    border-radius: 8px;
+    color: var(--acento-fg);
     background: var(--acento);
+    font-size: 14px;
   }
 
-  .login-ilu-chispa i:nth-child(1) {
-    left: 2px;
-    top: 16px;
-    transform: rotate(-42deg);
-  }
-
-  .login-ilu-chispa i:nth-child(2) {
-    left: 50%;
-    top: 0;
-    margin-left: -2px;
-  }
-
-  .login-ilu-chispa i:nth-child(3) {
-    right: 2px;
-    top: 16px;
-    transform: rotate(42deg);
+  .cartola-saldo-valor {
+    font-size: 28px;
+    font-weight: var(--peso-semibold);
+    line-height: 1;
   }
 
   /* --- Panel de administración --- */
@@ -5385,7 +5202,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
 
   .admin-badge--admin {
     background: var(--acento-tenue);
-    color: var(--acento);
+    color: var(--acento-texto);
   }
 
   .admin-acciones {
@@ -5401,7 +5218,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
 
   .admin-btn--ok {
     border-color: var(--acento);
-    color: var(--acento);
+    color: var(--acento-texto);
   }
 
   .admin-btn--peligro {
@@ -5479,7 +5296,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
 
   .metrica-icono--balance {
     background: color-mix(in srgb, var(--acento) 14%, transparent);
-    color: var(--acento);
+    color: var(--acento-texto);
   }
 
   .metrica-cuerpo {
@@ -5525,8 +5342,6 @@ color-mix(in srgb, var(--acento) 16%, transparent);
 
   .resumen-desglose-nombre {
     font-size: var(--txt-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     color: var(--fg-tenue);
   }
 
@@ -5569,7 +5384,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
     border: 0;
     background: transparent;
     padding: var(--esp-1) 0;
-    color: var(--acento);
+    color: var(--acento-texto);
     font-size: var(--txt-sm);
     font-weight: var(--peso-semibold);
     white-space: nowrap;
@@ -5905,7 +5720,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
   }
 
   .resumen-semanas-pct--curso {
-    color: var(--acento);
+    color: var(--acento-texto);
     font-weight: var(--peso-semibold);
     font-style: normal;
     display: none;
@@ -6295,7 +6110,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    color: var(--acento);
+    color: var(--acento-texto);
     background: color-mix(in srgb, var(--acento) 14%, transparent);
   }
 
@@ -6424,7 +6239,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
   }
 
   .movimientos-barra .tabs-vista button {
-    padding: 7px 14px;
+    padding: 8px 12px;
     border: 0;
     border-radius: 7px;
     font-size: 14px;
@@ -6547,7 +6362,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
     width: 36px;
     height: 36px;
     border-radius: var(--r-md);
-    color: var(--acento);
+    color: var(--acento-texto);
     background: var(--acento-tenue);
   }
 
@@ -6600,7 +6415,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
   }
 
   .kpi-chip {
-    padding: 2px 7px;
+    padding: 2px 8px;
     border-radius: 5px;
     font-size: 11px;
     font-weight: var(--peso-semibold);
@@ -6849,7 +6664,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
 
   .cmp-diff {
     font-size: 15px;
-    font-weight: 700;
+    font-weight: 600;
     stroke: none;
   }
 
@@ -6920,7 +6735,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
 
   .hist-balance {
     font-size: 14px;
-    font-weight: 700;
+    font-weight: 600;
   }
 
   .hist-balance--neg {
@@ -7004,15 +6819,13 @@ color-mix(in srgb, var(--acento) 16%, transparent);
   .reportes-conclusion-etq {
     font-size: 12px;
     font-weight: var(--peso-semibold);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--fg-tenue);
   }
 
   .reportes-conclusion-titulo {
     margin: 0;
     font-size: 18px;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--fg);
   }
@@ -7057,7 +6870,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
   }
 
   .reportes-conclusion-icono--info {
-    color: var(--acento);
+    color: var(--acento-texto);
   }
 
   /* --- Resumen: categorías y mayores gastos --- */
@@ -7200,7 +7013,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
 
   /* --- Formulario de movimiento --- */
   .modal-panel--mov .modal-cuerpo {
-    padding: 20px 22px 24px;
+    padding: 20px 24px 24px;
   }
 
   .modal-panel--mov .form-mov-secciones {
@@ -7245,7 +7058,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
     width: 38px;
     height: 38px;
     border-radius: 10px;
-    color: var(--acento);
+    color: var(--acento-texto);
     background: var(--acento-tenue);
   }
 
@@ -7303,7 +7116,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
   }
 
   .modal-panel--mov .mov-tipo-toggle button {
-    padding: 9px 12px;
+    padding: 8px 12px;
     border: 0;
     border-radius: 7px;
     color: var(--fg-tenue);
@@ -7374,7 +7187,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
 
   .modal-panel--mov .modal-pie {
     justify-content: stretch;
-    padding: 14px 22px;
+    padding: 16px 24px;
   }
 
   .modal-panel--mov .modal-pie .mov-guardar {
@@ -7419,7 +7232,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 7px 14px;
+    padding: 8px 12px;
     border: 0;
     border-radius: 7px;
     font-size: 14px;
@@ -7653,8 +7466,6 @@ color-mix(in srgb, var(--acento) 16%, transparent);
   .buscar-panel-titulo {
     font-size: 12px;
     font-weight: var(--peso-semibold);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--fg-tenue);
   }
 
@@ -7811,7 +7622,6 @@ color-mix(in srgb, var(--acento) 16%, transparent);
   .buscar-fila-detalle {
     overflow: hidden;
     font-size: 12px;
-    font-style: italic;
     color: var(--fg-tenue);
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -8098,9 +7908,9 @@ color-mix(in srgb, var(--acento) 16%, transparent);
   .kpi {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
     min-width: 0;
-    padding: 16px 18px;
+    padding: 16px;
     border: 1px solid var(--borde);
     border-radius: var(--r-lg);
     background: var(--bg-elevado);
@@ -8143,7 +7953,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
 
   .kpi-valor {
     font-size: 24px;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.15;
     color: var(--fg);
@@ -8236,7 +8046,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
     padding: 2px 8px;
     border-radius: 6px;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--ingreso);
     background: color-mix(in srgb, var(--ingreso) 14%, transparent);
   }
@@ -8251,7 +8061,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
     padding: 2px 8px;
     border-radius: 6px;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     color: color-mix(in srgb, var(--acento) 72%, var(--fg));
     background: var(--acento-tenue);
   }
@@ -8484,7 +8294,7 @@ color-mix(in srgb, var(--acento) 16%, transparent);
     }
 
     .nav-inferior-boton.activo {
-      color: var(--acento);
+      color: var(--acento-texto);
       font-weight: var(--peso-semibold);
       background: transparent;
     }
@@ -8500,6 +8310,94 @@ color-mix(in srgb, var(--acento) 16%, transparent);
 
     .agregar-split {
       bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    }
+  }
+
+  /* ======================================================================
+     v3.72 — Pulido: firma de boleta, alineaciones y acciones compactas
+     ====================================================================== */
+
+  /* Línea punteada de boleta entre un concepto y su total. */
+  .linea-boleta {
+    flex: 1 1 16px;
+    min-width: 16px;
+    align-self: center;
+    border-bottom: 1px dotted color-mix(in srgb, var(--fg) 35%, transparent);
+  }
+
+  .lista-grupo-titulo .linea-boleta {
+    margin-inline: var(--esp-1);
+  }
+
+  /* Los textos del gráfico llevan un borde del color de la tarjeta para que
+     se lean aunque una línea pase por detrás. */
+  .evo-etiqueta-ingreso,
+  .cmp-diff,
+  .cmp-diff-sub {
+    stroke: var(--bg-elevado);
+    stroke-width: 4;
+    stroke-linejoin: round;
+    paint-order: stroke;
+  }
+
+  /* El icono va dentro de un span: sin flex hereda la línea base del texto y
+     queda alto. */
+  .boton-ojo > span,
+  .icono-tema,
+  .login-campo-icono {
+    display: flex;
+  }
+
+  .movimientos-barra .tabs-vista {
+    margin: 0;
+  }
+
+  .buscar-barra.panel-tarjeta {
+    margin-bottom: var(--esp-4);
+  }
+
+  .mov-opcion-switch {
+    align-items: center;
+  }
+
+  .reportes-periodo-barra {
+    flex: 0 1 120px;
+    width: auto;
+    min-width: 48px;
+  }
+
+  @media (max-width: 720px) {
+    .reportes-periodo {
+      flex-wrap: nowrap;
+      white-space: nowrap;
+    }
+  }
+
+  .config-vista .navegador-periodo {
+    width: fit-content;
+    margin-top: var(--esp-2);
+  }
+
+  .menu-mes-lista {
+    flex-flow: row wrap;
+    gap: var(--esp-2);
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  .menu-mes-lista .menu-mes-item,
+  .menu-mes-lista .menu-mes-item + .menu-mes-item {
+    width: auto;
+    min-height: 36px;
+    border: 1px solid var(--borde);
+    border-radius: var(--r-sm);
+  }
+
+  @media (max-width: 720px) {
+    .nav-boton,
+    .menu-mes-lista .menu-mes-item {
+      min-height: 44px;
     }
   }
 }
