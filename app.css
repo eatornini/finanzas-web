@@ -8378,6 +8378,96 @@ button.pendiente {
     margin-top: var(--esp-2);
   }
 
+  /* --- Personas (a quién corresponde un gasto) --- */
+  .persona-punto {
+    display: inline-block;
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  .persona-inicial {
+    font-size: 13px;
+    font-weight: var(--peso-semibold);
+  }
+
+  .vista-titulo-icono.persona-inicial {
+    font-size: 18px;
+  }
+
+  .mov-persona-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-2);
+  }
+
+  .mov-persona-chip--nueva {
+    border-style: dashed;
+    color: var(--fg-tenue);
+  }
+
+  .mov-persona-chip--nueva svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .fila-persona {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-1);
+    margin-left: var(--esp-1);
+    font-size: var(--txt-xs);
+    line-height: 2;
+    color: var(--fg-tenue);
+  }
+
+  .vista-movimientos[data-modo="estimado"] .fila-persona:first-child,
+  .vista-movimientos[data-modo="estimado"] .cat + .fila-persona {
+    margin-left: 0;
+  }
+
+  .persona-detalle .fila-persona {
+    display: none;
+  }
+
+  .personas-lista {
+    list-style: none;
+    margin: var(--esp-3) 0;
+    padding: 0;
+  }
+
+  .personas-item {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-3);
+    min-height: 48px;
+    border-bottom: 1px solid var(--borde);
+  }
+
+  .personas-nombre {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+
+  .personas-nota {
+    font-size: var(--txt-xs);
+    color: var(--fg-tenue);
+  }
+
+  .personas-item--archivada .personas-nombre {
+    color: var(--fg-tenue);
+  }
+
+  .personas-acciones {
+    display: flex;
+    gap: var(--esp-1);
+    margin-left: auto;
+  }
+
   .menu-mes-lista {
     flex-flow: row wrap;
     gap: var(--esp-2);
